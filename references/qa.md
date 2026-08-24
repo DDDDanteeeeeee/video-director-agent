@@ -10,7 +10,8 @@
 
 ## 分阶段门禁
 
-- Gate 0：运行 `doctor.py`；依赖不可用时不开始高成本制作。
+- Gate 0a：运行不依赖 Python 的 `preflight.ps1`；系统工具缺失时不读取媒体，只报告并等待用户自行配置或授权 IDE 在 Skill 之外代为配置。
+- Gate 0b：项目 bootstrap 后用项目虚拟环境运行 `doctor.py`；项目依赖不可用时不开始高成本制作。
 - Gate 1：真实字幕、beat map、素材来源、导演计划通过 `validate_plan.py --stage plan`。
 - Gate 2：一个 4–8 秒代表性样片，检查正常速度和 hero frame。
 - Gate 3：低成本全片预览；逐 beat 检查画面到达与字幕。
@@ -51,4 +52,3 @@ python scripts\validate_delivery.py `
 - 编码错误 → FFmpeg/渲染配置。
 
 修复后至少重跑受影响区间、完整解码和最终文件哈希。不要把旧 QA 报告继续当作新版本证据。
-

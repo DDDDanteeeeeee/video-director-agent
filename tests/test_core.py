@@ -129,8 +129,9 @@ class VideoDirectorCoreTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Reveal.tsx", result.stdout)
 
-    @unittest.skipUnless(command_path("ffmpeg") and command_path("ffprobe"), "ffmpeg/ffprobe required")
     def test_media_and_reference_dry_run(self) -> None:
+        self.assertIsNotNone(command_path("ffmpeg"), "ffmpeg is required; run scripts/preflight.ps1")
+        self.assertIsNotNone(command_path("ffprobe"), "ffprobe is required; run scripts/preflight.ps1")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             video = root / "synthetic.mp4"

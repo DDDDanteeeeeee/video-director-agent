@@ -6,7 +6,15 @@ from pathlib import Path
 
 
 EXCLUDED_PARTS = {".git", ".video-director", "dist", "__pycache__", ".pytest_cache"}
-EXCLUDED_SUFFIXES = {".pyc", ".zip", ".mp4", ".mov", ".mkv", ".wav", ".mp3"}
+EXCLUDED_SUFFIXES = {
+    ".pyc", ".zip", ".mp4", ".mov", ".mkv", ".wav", ".mp3",
+    ".exe", ".dll", ".msi", ".dmg", ".pkg", ".deb", ".rpm", ".onnx",
+}
+INCLUDED_TOP_LEVEL = {
+    ".github", "agents", "references", "scripts", "tests",
+    "LICENSE", "README.md", "SKILL.md", "THIRD_PARTY_NOTICES.md", "VERSION",
+    "requirements-asr.txt", "requirements-jianying.txt", "install.ps1",
+}
 
 
 def main() -> int:
@@ -26,6 +34,8 @@ def main() -> int:
             if not path.is_file():
                 continue
             relative = path.relative_to(root)
+            if relative.parts[0] not in INCLUDED_TOP_LEVEL:
+                continue
             if any(part in EXCLUDED_PARTS for part in relative.parts) or path.suffix.lower() in EXCLUDED_SUFFIXES:
                 continue
             archive.write(path, Path(f"video-director-agent-{version}") / relative)
@@ -36,4 +46,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

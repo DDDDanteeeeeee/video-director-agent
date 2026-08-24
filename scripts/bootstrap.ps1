@@ -16,15 +16,16 @@ if ($project -eq $userHome -or $project -eq $volumeRoot) {
     throw "ProjectRoot must be an explicit video project directory, not a home or volume root: $project"
 }
 
-foreach ($command in @('git', 'python', 'node', 'npm', 'npx', 'ffmpeg', 'ffprobe')) {
-    $overrideName = 'VIDEO_DIRECTOR_' + $command.ToUpperInvariant()
-    $override = [Environment]::GetEnvironmentVariable($overrideName)
-    $available = if ($override) { Test-Path -LiteralPath $override -PathType Leaf } else { [bool](Get-Command $command -ErrorAction SilentlyContinue) }
-    if (-not $available) {
-        throw "Required command not found on PATH: $command"
-    }
+. (Join-Path $PSScriptRoot 'environment.ps1')
+$environment = Get-VdaEnvironment -ProjectRoot $project
+$missingCommands = @(@('python', 'ffmpeg', 'ffprobe', 'node', 'npm', 'npx', 'git') | Where-Object {
+    -not $environment.commands[$_].available
+})
+if ($missingCommands.Count -gt 0) {
+    throw "Required host environment is not ready: $($missingCommands -join ', '). Run preflight.ps1, report the missing items, and configure them outside the skill before project bootstrap."
 }
-$pythonCommand = if ($env:VIDEO_DIRECTOR_PYTHON) { $env:VIDEO_DIRECTOR_PYTHON } else { (Get-Command python -ErrorAction Stop).Source }
+$pythonCommand = $environment.commands['python'].path
+$gitCommand = $environment.commands['git'].path
 
 $runtime = Join-Path $project '.video-director'
 $vendor = Join-Path $runtime 'vendor'
@@ -36,22 +37,31 @@ if ($ExistingShotcraftRoot) {
     if (-not (Test-Path -LiteralPath (Join-Path $shotcraft 'gallery\api\library.json') -PathType Leaf)) {
         throw "ExistingShotcraftRoot is not a valid Video Shotcraft checkout: $shotcraft"
     }
-    $head = git -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft rev-parse HEAD
+    $head = & $gitCommand -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft rev-parse HEAD
     if ($head.Trim() -ne $ShotcraftCommit) {
         throw "Existing Video Shotcraft revision $($head.Trim()) does not match required pin $ShotcraftCommit"
     }
 } else {
     if (-not (Test-Path -LiteralPath $shotcraft -PathType Container)) {
-        git clone https://github.com/Vincentwei1021/video-shotcraft.git $shotcraft
+        & $gitCommand clone https://github.com/Vincentwei1021/video-shotcraft.git $shotcraft
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to clone Video Shotcraft (exit $LASTEXITCODE)"
+        }
     }
-    $dirty = git -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft status --porcelain
+    $dirty = & $gitCommand -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft status --porcelain
     if ($dirty) {
         throw "Project-local Video Shotcraft checkout has uncommitted changes; refusing to change revisions: $shotcraft"
     }
-    $head = git -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft rev-parse HEAD
+    $head = & $gitCommand -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft rev-parse HEAD
     if ($head.Trim() -ne $ShotcraftCommit) {
-        git -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft fetch origin $ShotcraftCommit
-        git -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft checkout --detach $ShotcraftCommit
+        & $gitCommand -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft fetch origin $ShotcraftCommit
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to fetch pinned Video Shotcraft commit $ShotcraftCommit"
+        }
+        & $gitCommand -c "safe.directory=$($shotcraft.Replace('\','/'))" -C $shotcraft checkout --detach $ShotcraftCommit
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to checkout pinned Video Shotcraft commit $ShotcraftCommit"
+        }
     }
 }
 

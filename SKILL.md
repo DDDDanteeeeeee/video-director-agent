@@ -2,7 +2,7 @@
 name: video-director-agent
 description: Direct and produce polished edited videos from a supplied script and talking-head video, with optional reference videos for pacing and visual-language analysis. Use for script-led A-roll/B-roll editing, picture-in-picture, captions, motion packaging, sound effects, template selection, rendered QA, and editable Jianying delivery; not for avatar generation or writing a script from scratch.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   short-description: "脚本与口播驱动的专业视频导演、剪辑、包装和可编辑工程交付"
 ---
 
@@ -23,7 +23,21 @@ metadata:
 - 品牌规范、产品素材、授权 B-roll、Logo、字体、音乐或 SFX。
 - 已有字幕或逐字时间戳。
 
-用户已经给齐脚本和口播时，直接执行，不重复做需求发现或全量环境扫描。读取 [输入契约](references/input-contract.md) 和 [导演规则](references/director-rules.md)。只有存在对标视频时再读取 [对标视频分析](references/reference-video.md)。
+用户已经给齐脚本和口播时，不重复做需求发现或全量环境扫描；先执行一次轻量环境预检，再直接制作。读取 [包边界](references/package-boundary.md)、[输入契约](references/input-contract.md)、[运行环境契约](references/runtime-environment.md) 和 [导演规则](references/director-rules.md)。只有存在对标视频时再读取 [对标视频分析](references/reference-video.md)。
+
+## 环境前置门禁
+
+本 Skill 在 Codex 或兼容 IDE 中运行。包内只包含导演规则、执行脚本、模板契约、验证器和测试；Python、FFmpeg、Node.js、Git、剪映、模型及第三方仓库均属于用户电脑的外部运行环境。每个新机器或环境变化后，必须先运行不依赖 Python 的预检：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -JsonOut preflight.json
+```
+
+- 没有可信词级时间戳时加 `-RequireAsr`。
+- 需要剪映工程时加 `-RequireJianying`。
+- 项目已创建并需要 Video Shotcraft 时加 `-ProjectRoot RUN -RequireShotcraft`。
+
+若退出码为 `2` 或 `status=blocked`，立即停止制作，只向用户报告 `missing` 项、用途和建议配置方式。用户可以自行配置；也可以明确授权 Codex/IDE 使用该电脑的正常系统渠道代为配置。该本机变更独立于 Skill 安装，Skill 不提供、不缓存也不分发系统安装包。系统工具配置完成后重启终端/IDE并重新预检；项目隔离依赖再按需用 `scripts/bootstrap.ps1` 配置。不能因为用户调用了 Skill 就推定其授权安装软件或联网下载依赖。
 
 ## 决策架构
 
@@ -36,7 +50,8 @@ metadata:
 
 ## 标准工作流
 
-1. 运行 `scripts/new_project.py`，把输入冻结到独立 run 目录并生成哈希、媒体元数据和计划骨架。原件不可修改。
+0. 执行环境前置门禁。预检未通过时不得读取、复制或修改用户媒体；环境复检 `status=ready` 后才进入制作。
+1. 运行 `scripts/new_project.py`，把输入冻结到独立 run 目录并生成哈希、媒体元数据和计划骨架。原件不可修改。调用 Python 脚本时优先使用当前项目 `.video-director/.venv` 中的解释器。
 2. 若有对标视频，运行 `scripts/analyze_reference.py`。机械分析只产生镜头节奏和抽帧证据；Agent 必须补全叙事结构、A/B-roll 比例、构图、转场、声音与审美判断。只迁移抽象语法，不复制对标片的品牌、画面、文案或受版权保护的独特表达。
 3. 优先使用用户提供的时间戳字幕。否则运行 `scripts/transcribe.py` 生成真实词级时间，再用 `scripts/align_script.py` 对齐脚本并检查覆盖率。不得按预计语速或脚本文字长度猜字幕时间。
 4. 生成 `plan/director-plan.json`。每个 beat 必须包含叙事任务、口播锚点、视觉到达时间、视觉模式、素材来源、模板决定、转场、声音和审核帧。结构见 [计划契约](references/director-plan.md)。
@@ -82,6 +97,7 @@ metadata:
 
 ## 权限与停止条件
 
+- 安装 Python、FFmpeg、Node.js、Git、剪映或其它系统工具属于 Skill 之外的本机前置动作，必须展示缺失项并获得明确授权；不得静默安装，也不得把安装包复制进 Skill。
 - 联网下载模板、依赖或素材前说明来源与用途并获得所需授权；不自动全局安装。
 - 公开 B-roll 仍需记录 URL、作者/站点、许可、下载时间和本地哈希。
 - 不把用户视频、脚本、字幕、品牌资料或本地绝对路径写入 Skill 仓库。
@@ -90,7 +106,7 @@ metadata:
 
 ## 输出契约
 
-返回：导演摘要、最终成片路径、可编辑工程路径（若请求）、计划与素材来源路径、验证证据、未解决素材缺口和剩余风险。区分 `已规划`、`已实现`、`已渲染`、`已验证`、`用户已确认`。
+环境阻塞时返回：预检报告路径、缺失工具、用途、外部配置建议和等待授权状态；不得把“Skill 已安装”等同于“运行环境已就绪”。环境就绪并完成制作后返回：导演摘要、最终成片路径、可编辑工程路径（若请求）、计划与素材来源路径、验证证据、未解决素材缺口和剩余风险。区分 `Skill 已安装`、`环境就绪`、`已规划`、`已实现`、`已渲染`、`已验证`、`用户已确认`。
 
 ## Observation hooks
 

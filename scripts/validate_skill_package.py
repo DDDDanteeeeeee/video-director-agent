@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import py_compile
 import re
+import tempfile
 from pathlib import Path
 
 
@@ -39,11 +40,15 @@ def main() -> int:
         "agents/openai.yaml",
         "README.md",
         "LICENSE",
+        "references/package-boundary.md",
         "references/input-contract.md",
+        "references/runtime-environment.md",
         "references/director-rules.md",
         "references/director-plan.md",
         "references/qa.md",
         "scripts/new_project.py",
+        "scripts/environment.ps1",
+        "scripts/preflight.ps1",
         "scripts/analyze_reference.py",
         "scripts/validate_plan.py",
         "scripts/validate_delivery.py",
@@ -52,19 +57,24 @@ def main() -> int:
         if not (root / relative).is_file():
             errors.append(f"required file is missing: {relative}")
 
-    for script in (root / "scripts").glob("*.py"):
-        try:
-            py_compile.compile(str(script), doraise=True)
-        except py_compile.PyCompileError as error:
-            errors.append(f"Python syntax error in {script.name}: {error.msg}")
+    if (root / "scripts" / "install_environment.ps1").exists():
+        errors.append("system environment installers must remain outside the skill package")
+
+    with tempfile.TemporaryDirectory(prefix="video-director-validate-") as directory:
+        compile_root = Path(directory)
+        for script in (root / "scripts").glob("*.py"):
+            try:
+                py_compile.compile(str(script), cfile=str(compile_root / f"{script.stem}.pyc"), doraise=True)
+            except py_compile.PyCompileError as error:
+                errors.append(f"Python syntax error in {script.name}: {error.msg}")
 
     for path in root.rglob("*"):
         if not path.is_file() or path.suffix.lower() in {".pyc", ".zip"}:
             continue
         if any(part in {".git", "dist", "__pycache__"} for part in path.parts):
             continue
-        if path.suffix.lower() in {".mp4", ".mov", ".mkv", ".wav", ".mp3"}:
-            errors.append(f"media must not be bundled in the skill: {path.relative_to(root)}")
+        if path.suffix.lower() in {".mp4", ".mov", ".mkv", ".wav", ".mp3", ".exe", ".dll", ".msi", ".dmg", ".pkg", ".deb", ".rpm", ".onnx"}:
+            errors.append(f"runtime, installer, model, or media must not be bundled in the skill: {path.relative_to(root)}")
             continue
         try:
             text = path.read_text(encoding="utf-8")
