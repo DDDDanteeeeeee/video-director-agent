@@ -2,7 +2,7 @@
 name: video-director-agent
 description: Direct and produce polished edited videos from a supplied script and talking-head video, with optional reference videos for pacing and visual-language analysis. Use for script-led A-roll/B-roll editing, picture-in-picture, captions, motion packaging, sound effects, template selection, rendered QA, and editable Jianying delivery; not for avatar generation or writing a script from scratch.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   short-description: "脚本与口播驱动的专业视频导演、剪辑、包装和可编辑工程交付"
 ---
 
@@ -27,39 +27,37 @@ metadata:
 
 ## 环境前置门禁
 
-本 Skill 在 Codex 或兼容 IDE 中运行。包内只包含导演规则、执行脚本、模板契约、验证器和测试；Python、FFmpeg、Node.js、Git、剪映、模型及第三方仓库均属于用户电脑的外部运行环境。每个新机器或环境变化后，必须先运行不依赖 Python 的预检：
+本 Skill 在 Codex 或兼容 IDE 中运行。包内只包含导演规则、执行脚本、模板契约、验证器和测试；Python、FFmpeg、Node.js、Git、剪映、模型及第三方仓库均属于用户电脑的外部运行环境。每个新机器或环境变化后，先运行不依赖 Python 的宿主预检：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -JsonOut preflight.json
 ```
 
-- 没有可信词级时间戳时加 `-RequireAsr`。
-- 需要剪映工程时加 `-RequireJianying`。
-- 项目已创建并需要 Video Shotcraft 时加 `-ProjectRoot RUN -RequireShotcraft`。
+首次宿主预检不加项目开关。外部工具已就绪后，按任务运行 `bootstrap.ps1`，再用 `-ProjectRoot RUN` 与 `-RequireAsr`、`-RequireJianying`、`-RequireShotcraft` 复检项目依赖。`phase=blocked-host` 表示宿主工具或剪映草稿路径未配置；`phase=needs-bootstrap` 表示宿主已就绪，只需准备当前项目依赖。
 
-若退出码为 `2` 或 `status=blocked`，立即停止制作，只向用户报告 `missing` 项、用途和建议配置方式。用户可以自行配置；也可以明确授权 Codex/IDE 使用该电脑的正常系统渠道代为配置。该本机变更独立于 Skill 安装，Skill 不提供、不缓存也不分发系统安装包。系统工具配置完成后重启终端/IDE并重新预检；项目隔离依赖再按需用 `scripts/bootstrap.ps1` 配置。不能因为用户调用了 Skill 就推定其授权安装软件或联网下载依赖。
+若退出码为 `2` 或 `status=blocked`，按 `phase` 停在相应边界。用户可以自行配置；也可以明确授权 Codex/IDE 使用该电脑的正常系统渠道代为配置。工具已经存在但 IDE 无法从 PATH 发现时，用 `scripts/configure_runtime.ps1` 把外部可执行文件和剪映草稿目录持久记录到用户配置；该配置不进入 Skill。Skill 不提供、不缓存也不分发系统安装包。不能因为用户调用了 Skill 就推定其授权安装软件或联网下载依赖。
 
 ## 决策架构
 
 每个项目都由同一个 Video Director Agent 持有四类决策：
 
 1. **内容导演**：理解论点、语义锚点、情绪与口播节奏；口播原声是主时间线。
-2. **视觉导演**：逐语义段选择 A-roll、B-roll、画中画、分屏、设计型解释或干净停留。
+2. **视觉导演**：逐语义段在 A-roll、B-roll、画中画、分屏、产品/UI 证据、设计型解释、成熟模板和干净停留之间做选择。A-roll 只是其中一种展示手段，不是默认整片底板。
 3. **能力导演**：为已经确定的视觉任务选择精确模板与执行器；`none` 是合法且常常更好的选择。
 4. **审核导演**：在高成本渲染前拦截素材、时序、遮挡、字幕、模板误用和廉价感问题；渲后用真实帧复核。
 
 ## 标准工作流
 
-0. 执行环境前置门禁。预检未通过时不得读取、复制或修改用户媒体；环境复检 `status=ready` 后才进入制作。
+0. 执行宿主预检；宿主通过后创建 run 并按本片需求 bootstrap，随后执行项目预检。宿主未通过时不得读取用户媒体；项目依赖未通过时不得进入高成本制作。
 1. 运行 `scripts/new_project.py`，把输入冻结到独立 run 目录并生成哈希、媒体元数据和计划骨架。原件不可修改。调用 Python 脚本时优先使用当前项目 `.video-director/.venv` 中的解释器。
 2. 若有对标视频，运行 `scripts/analyze_reference.py`。机械分析只产生镜头节奏和抽帧证据；Agent 必须补全叙事结构、A/B-roll 比例、构图、转场、声音与审美判断。只迁移抽象语法，不复制对标片的品牌、画面、文案或受版权保护的独特表达。
 3. 优先使用用户提供的时间戳字幕。否则运行 `scripts/transcribe.py` 生成真实词级时间，再用 `scripts/align_script.py` 对齐脚本并检查覆盖率。不得按预计语速或脚本文字长度猜字幕时间。
-4. 生成 `plan/director-plan.json`。每个 beat 必须包含叙事任务、口播锚点、视觉到达时间、视觉模式、素材来源、模板决定、转场、声音和审核帧。结构见 [计划契约](references/director-plan.md)。
+4. 生成 `plan/director-plan.json`。每个 beat 必须包含叙事任务、口播锚点、视觉到达时间、视觉模式及选择理由、素材来源、模板决定、转场、声音和审核帧。不能先假定 A-roll 再寻找装饰层。结构见 [计划契约](references/director-plan.md)。
 5. 先锁素材再做效果。B-roll 必须有叙事作用、足够质量和来源记录；没有合适素材时使用 A-roll、产品证据或设计型解释，并明确记录缺口，不能用低质量填充物掩盖。
 6. 用 `scripts/shotcraft_catalog.py` 查询 Video Shotcraft。选中模板后必须遵循 `library.json → 配方卡全文 → 卡片指定的准确 demo 源码 → 素材适配`，保留配方命门、缓动、时值比例和 hold；不能只凭模板名字重写相似动画。
 7. 按 [执行器契约](references/execution-backends.md) 实现。主时间线保留连续口播时钟；复杂动效做成可替换的 scene insert/plate，不重建或漂移原声。
 8. 先渲代表性 4–8 秒样片，再渲低成本全片预览。通过后才做最终分辨率成片。每一阶段都运行 `scripts/validate_plan.py` 或 `scripts/validate_delivery.py`。
-9. 最终导出至少包含成片、干净底片、字幕文件、导演计划、素材来源表和 QA 报告。用户需要剪映时运行 `scripts/export_jianying.py`；镜头切点、字幕和音频可编辑，镜头内部程序动效烘焙。
+9. 最终导出至少包含成片、干净底片、字幕文件、导演计划、素材来源表和 QA 报告。用户需要剪映时运行 `scripts/export_jianying.py`，将已经完成的 clean plate、字幕和音频轨写入用户确认的剪映草稿目录；剪映与 Shotcraft 无运行依赖关系。镜头切点、字幕和音频可编辑，镜头内部程序动效烘焙。
 
 ## 时序硬约束
 
@@ -73,10 +71,11 @@ powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -JsonOut prefligh
 
 ## 能力选择
 
-- **Video Shotcraft**：成熟镜头配方、准确 demo 实现、声音资产与剪映工程导出。
+- **Video Shotcraft**：成熟镜头配方、准确 demo 实现与声音资产；只负责视觉执行，不负责剪映交付。
 - **HyperFrames**：HTML/GSAP 主时间线、字幕、信息图、画中画、可确定性渲染。
 - **Remotion**：只有选定模板或定制镜头需要 React/逐帧实现时使用，作为 scene insert，不夺取导演权。
 - **FFmpeg/ffprobe**：媒体检查、转码、抽帧、原声保持、混音、编码和机械 QA。
+- **剪映**：最终人工微调与二次编辑交付端；接收已完成时间线，不参与模板选择和程序动效渲染。
 - **A-roll/直接剪切/none**：当人本身最有说服力时优先选择。
 
 不得把品牌色当成创意策略本身；品牌只负责视觉一致性，镜头质量来自内容、素材、构图、运动和声音的共同判断。

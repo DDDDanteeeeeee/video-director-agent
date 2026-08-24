@@ -72,6 +72,8 @@ def validate(plan_path: Path, stage: str) -> dict[str, Any]:
         mode = visual.get("mode")
         if mode not in VALID_MODES:
             errors.append(f"{prefix}: unsupported visual.mode {mode!r}")
+        if not str(visual.get("reason", "")).strip():
+            errors.append(f"{prefix}: visual mode decision needs a reason")
         anchor_start = float(anchor.get("start", start))
         visual_start = float(visual.get("start", start))
         if mode not in {"aroll", "hold"}:

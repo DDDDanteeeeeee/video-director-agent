@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -10,10 +11,39 @@ from pathlib import Path
 from typing import Any
 
 
+def runtime_config_path() -> Path:
+    override = os.environ.get("VIDEO_DIRECTOR_CONFIG")
+    if override:
+        return Path(override).expanduser().resolve()
+    if platform.system() == "Windows":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / "VideoDirectorAgent" / "runtime.json"
+    return Path.home() / ".config" / "video-director-agent" / "runtime.json"
+
+
+def runtime_config() -> dict[str, Any]:
+    path = runtime_config_path()
+    if not path.is_file():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Runtime config is unreadable: {path} ({error})") from error
+    return payload if isinstance(payload, dict) else {}
+
+
+def configured_value(section: str, name: str) -> str | None:
+    value = runtime_config().get(section, {}).get(name)
+    return str(value) if value else None
+
+
 def command_path(name: str) -> str | None:
     override = os.environ.get(f"VIDEO_DIRECTOR_{name.upper()}")
     if override and Path(override).is_file():
         return str(Path(override).resolve())
+    configured = configured_value("commands", name)
+    if configured and Path(configured).is_file():
+        return str(Path(configured).resolve())
     return shutil.which(name)
 
 

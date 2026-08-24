@@ -1,33 +1,71 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
-import platform
-import sys
+import os
+import shutil
 from pathlib import Path
 
-from common import ensure_file, ffprobe_media, safe_json_write
-
-
-def load_platform_exporter(shotcraft_root: Path):
-    system = platform.system().lower()
-    filename = "windows_draft.py" if system == "windows" else "mac_draft.py" if system == "darwin" else None
-    if not filename:
-        raise RuntimeError(f"Jianying installation is not supported on {platform.system()}")
-    module_path = shotcraft_root / "jianying-export" / filename
-    if not module_path.is_file():
-        raise FileNotFoundError(f"Video Shotcraft Jianying exporter not found: {module_path}")
-    spec = importlib.util.spec_from_file_location("video_shotcraft_jianying_export", module_path)
-    if not spec or not spec.loader:
-        raise RuntimeError(f"Cannot load exporter: {module_path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+from common import configured_value, ensure_file, ffprobe_media, safe_json_write
 
 
 def seconds_to_us(seconds: float) -> int:
     return round(seconds * 1_000_000)
+
+
+def validate_draft_name(value: str) -> str:
+    if not value.strip() or value in {".", ".."} or any(char in value for char in '<>:"/\\|?*'):
+        raise ValueError(f"Invalid Jianying draft name: {value!r}")
+    return value
+
+
+def resolve_draft_root(argument: Path | None) -> Path | None:
+    configured = (
+        str(argument)
+        if argument
+        else os.environ.get("VIDEO_DIRECTOR_JIANYING_DRAFT_ROOT")
+        or configured_value("jianying", "draft_root")
+    )
+    if not configured:
+        return None
+    root = Path(configured).expanduser().resolve()
+    if not root.is_dir():
+        raise FileNotFoundError(f"Jianying draft root does not exist: {root}")
+    return root
+
+
+def bundle_media(draft_dir: Path, installed_dir: Path) -> int:
+    content_path = draft_dir / "draft_content.json"
+    content = json.loads(content_path.read_text(encoding="utf-8"))
+    resources = draft_dir / "Resources"
+    resources.mkdir(exist_ok=True)
+    copied = 0
+    for kind in ("videos", "audios"):
+        for material in content.get("materials", {}).get(kind, []):
+            source = Path(str(material.get("path", ""))).expanduser()
+            if not source.is_file():
+                raise FileNotFoundError(f"Jianying material does not exist: {source}")
+            material_id = str(material.get("id") or "material")[:12]
+            destination = resources / f"{material_id}-{source.name}"
+            if not destination.exists():
+                shutil.copy2(source, destination)
+                copied += 1
+            material["path"] = str((installed_dir / "Resources" / destination.name).resolve())
+    safe_json_write(content_path, content)
+    return copied
+
+
+def install_staged_draft(draft_dir: Path, draft_root: Path, draft_name: str, bundle: bool) -> tuple[Path, int]:
+    target = (draft_root / draft_name).resolve()
+    if target.parent != draft_root.resolve():
+        raise ValueError(f"Draft target escapes configured root: {target}")
+    if target.exists():
+        raise FileExistsError(f"Jianying draft already exists; choose a new draft name: {target}")
+    bundled = bundle_media(draft_dir, target) if bundle else 0
+    shutil.copytree(draft_dir, target)
+    if not (target / "draft_content.json").is_file():
+        raise RuntimeError(f"Installed Jianying draft is incomplete: {target}")
+    return target, bundled
 
 
 def main() -> int:
@@ -35,11 +73,12 @@ def main() -> int:
     parser.add_argument("--plate", type=Path, required=True)
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--captions", type=Path, required=True)
-    parser.add_argument("--shotcraft-root", type=Path, required=True)
     parser.add_argument("--staging-root", type=Path, required=True)
+    parser.add_argument("--draft-root", type=Path, help="Confirmed Jianying draft root; persistent config is used when omitted")
     parser.add_argument("--draft-name", required=True)
-    parser.add_argument("--install", action="store_true")
-    parser.add_argument("--bundle", action="store_true", help="Copy media into the Jianying project instead of referencing it")
+    parser.add_argument("--install", action="store_true", help="Copy the validated staged draft into the configured Jianying draft root")
+    parser.add_argument("--bundle", action="store_true", help="Copy media into the installed Jianying project")
+    parser.add_argument("--shotcraft-root", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--json-out", type=Path)
     args = parser.parse_args()
 
@@ -49,6 +88,15 @@ def main() -> int:
         raise RuntimeError(
             "pyJianYingDraft is not installed. Run scripts/bootstrap.ps1 -WithJianying in the active video project."
         ) from error
+
+    draft_name = validate_draft_name(args.draft_name)
+    if args.bundle and not args.install:
+        raise ValueError("--bundle is only meaningful together with --install")
+    draft_root = resolve_draft_root(args.draft_root)
+    if args.install and not draft_root:
+        raise RuntimeError(
+            "Jianying draft root is not configured. Run configure_runtime.ps1 -JianyingDraftRoot <PATH> or pass --draft-root."
+        )
 
     plate = ensure_file(args.plate, "clean plate")
     plan_path = ensure_file(args.plan, "director plan")
@@ -76,7 +124,7 @@ def main() -> int:
     staging = args.staging_root.expanduser().resolve()
     staging.mkdir(parents=True, exist_ok=True)
     folder = draft.DraftFolder(str(staging))
-    script = folder.create_draft(args.draft_name, width, height, fps=fps, allow_replace=True)
+    script = folder.create_draft(draft_name, width, height, fps=fps, allow_replace=True)
     script.append_track(draft.TrackSpec(draft.TrackType.video, name="底片_可重排镜头"))
     script.append_track(draft.TrackSpec(draft.TrackType.text, name="字幕_可编辑"))
 
@@ -128,7 +176,7 @@ def main() -> int:
         )
 
     script.save()
-    draft_dir = staging / args.draft_name
+    draft_dir = staging / draft_name
     content = json.loads((draft_dir / "draft_content.json").read_text(encoding="utf-8"))
     tracks = content.get("tracks", [])
     segments = sum(len(track.get("segments", [])) for track in tracks)
@@ -145,12 +193,16 @@ def main() -> int:
         "caption_segments": len(captions),
         "sfx_segments": len(sfx_rows),
         "installed": None,
+        "bundled_media": 0,
+        "shotcraft_dependency": False,
     }
     if args.install:
-        exporter = load_platform_exporter(args.shotcraft_root.expanduser().resolve())
-        installed = exporter.install(str(draft_dir), args.draft_name, bundle=args.bundle)
+        installed, bundled = install_staged_draft(draft_dir, draft_root, draft_name, args.bundle)
         result["installed"] = str(installed)
-        result["installed_content_exists"] = (Path(installed) / "draft_content.json").is_file()
+        result["bundled_media"] = bundled
+        result["installed_content_exists"] = (installed / "draft_content.json").is_file()
+    if args.shotcraft_root:
+        result["deprecated_argument_ignored"] = "--shotcraft-root"
     if args.json_out:
         safe_json_write(args.json_out.expanduser().resolve(), result)
     print(json.dumps(result, ensure_ascii=False, indent=2))

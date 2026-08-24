@@ -36,7 +36,17 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -JsonOut .\preflight.json
 ```
 
-如果返回 `status=blocked`，Codex/IDE 先把缺失工具、用途和配置范围告诉用户并等待选择，不能开始读取或剪辑素材。用户可以自己安装，也可以明确授权 Codex/IDE 在当前电脑上通过 Winget、Homebrew、APT 或官方安装程序帮助配置；这是 Skill 之外的本机环境动作，仓库不携带任何系统安装包。配置完成后重启终端/IDE并重新预检。
+如果返回 `status=blocked`，Codex/IDE 先把缺失工具、用途和配置范围告诉用户并等待选择，不能开始读取或剪辑素材。用户可以自己安装，也可以明确授权 Codex/IDE 在当前电脑上通过系统正常渠道帮助配置；这是 Skill 之外的本机环境动作，仓库不携带任何系统安装包。
+
+工具已经存在但 IDE 无法从 PATH 发现时，可把真实路径持久写入用户配置：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\configure_runtime.ps1 `
+  -PythonPath <PYTHON> -FfmpegPath <FFMPEG> -FfprobePath <FFPROBE> `
+  -NodePath <NODE> -NpmPath <NPM> -NpxPath <NPX> -GitPath <GIT>
+```
+
+该配置位于 Skill 之外，升级或重装 Skill 不会丢失。配置完成后重新预检。
 
 核心环境就绪、创建视频项目后，在获得用户允许联网安装项目级依赖的前提下运行：
 
@@ -52,11 +62,11 @@ powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1 `
   -ExistingShotcraftRoot D:\tools\video-shotcraft
 ```
 
-核心依赖是 Node.js、Python 3.10+、FFmpeg/ffprobe 和 Git。没有可信时间戳时 ASR 是当前任务的必需依赖；需要可编辑剪映工程时，用户电脑还需安装剪映并配置其草稿目录，项目环境需有 `pyJianYingDraft`。Video Shotcraft、ASR 与剪映 Python 包可由 `bootstrap.ps1` 安装到当前视频项目的 `.video-director`，不会污染系统 Python。详见 [运行环境契约](references/runtime-environment.md)。
+核心依赖是 Node.js、Python 3.10+、FFmpeg/ffprobe 和 Git。没有可信时间戳时 ASR 是当前任务的必需依赖；需要可编辑剪映工程时，用户电脑还需安装剪映、确认草稿目录，项目环境需有 `pyJianYingDraft`。Video Shotcraft、ASR 与剪映 Python 包可由 `bootstrap.ps1` 安装到当前视频项目的 `.video-director`，不会污染系统 Python。Shotcraft 只服务视觉模板，剪映只接收最终可编辑时间线，两者没有运行依赖。详见 [运行环境契约](references/runtime-environment.md)。
 
 ## 输入
 
-- 必须：脚本文案、A-roll/口播视频。
+- 必须：脚本文案、口播/A-roll 视频。它的音频是时间线真相，画面只是 A-roll、B-roll、PiP、动效、模板等展示手段之一。
 - 可选：对标视频、品牌规范、产品素材、授权 B-roll、Logo、字体、音乐/SFX、SRT 或词级时间戳。
 
 初始化示例：
@@ -89,4 +99,4 @@ video-run/
 
 ## 发布状态
 
-当前版本 `0.2.0`。导演规则来自一次完成机械 QA 的真实长视频交付，并已去除项目专属内容；因此经验等级为 `candidate`，不是跨多类型项目验证后的 `proven`。GitHub 发布后，应使用至少两个不同题材/画幅的真实项目做前向复测，再晋级稳定版。
+当前版本 `0.3.0`。导演规则来自一次完成机械 QA 的真实长视频交付，并已去除项目专属内容；因此经验等级为 `candidate`，不是跨多类型项目验证后的 `proven`。GitHub 发布后，应使用至少两个不同题材/画幅的真实项目做前向复测，再晋级稳定版。

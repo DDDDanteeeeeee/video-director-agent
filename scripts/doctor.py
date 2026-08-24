@@ -4,11 +4,12 @@ import argparse
 import importlib.util
 import json
 import platform
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from common import command_path
+from common import command_path, configured_value, runtime_config_path
 
 
 CORE_COMMANDS = ("ffmpeg", "ffprobe", "node", "npm", "npx", "git")
@@ -21,13 +22,30 @@ def command_version(name: str) -> dict:
     switches = ["-version", "--version"] if name in {"ffmpeg", "ffprobe"} else ["--version"]
     version = None
     for switch in switches:
-        result = subprocess.run(
-            [path, switch],
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            capture_output=True,
-        )
+        command = [path, switch]
+        suffix = Path(path).suffix.casefold()
+        if platform.system() == "Windows" and suffix in {".cmd", ".bat"}:
+            command = [shutil.which("cmd.exe") or "cmd.exe", "/d", "/c", path, switch]
+        elif platform.system() == "Windows" and suffix == ".ps1":
+            command = [
+                shutil.which("powershell.exe") or "powershell.exe",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                path,
+                switch,
+            ]
+        try:
+            result = subprocess.run(
+                command,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+            )
+        except OSError:
+            continue
         if result.returncode == 0:
             version = (result.stdout or result.stderr).splitlines()[0].strip()
             break
@@ -37,6 +55,9 @@ def command_version(name: str) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check Video Director Agent runtime dependencies.")
     parser.add_argument("--project-root", type=Path)
+    parser.add_argument("--require-asr", action="store_true")
+    parser.add_argument("--require-jianying", action="store_true")
+    parser.add_argument("--require-shotcraft", action="store_true")
     parser.add_argument("--json-out", type=Path)
     args = parser.parse_args()
 
@@ -59,18 +80,57 @@ def main() -> int:
             except (json.JSONDecodeError, OSError):
                 pass
         library = candidate / "gallery" / "api" / "library.json"
-        shotcraft = {"root": str(candidate), "library_exists": library.is_file()}
+        locked_commit = None
+        if lock_path.is_file():
+            try:
+                locked_commit = json.loads(lock_path.read_text(encoding="utf-8-sig")).get("video_shotcraft", {}).get("commit")
+            except (json.JSONDecodeError, OSError):
+                pass
+        pins = json.loads((Path(__file__).resolve().parents[1] / "references" / "runtime-pins.json").read_text(encoding="utf-8"))
+        expected_commit = pins["video_shotcraft"]["commit"]
+        actual_commit = None
+        git_path = commands.get("git", {}).get("path")
+        if git_path and candidate.is_dir():
+            result = subprocess.run(
+                [git_path, "-c", f"safe.directory={candidate.as_posix()}", "-C", str(candidate), "rev-parse", "HEAD"],
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+            )
+            if result.returncode == 0:
+                actual_commit = result.stdout.strip()
+        shotcraft = {
+            "root": str(candidate),
+            "library_exists": library.is_file(),
+            "locked_commit": locked_commit,
+            "actual_commit": actual_commit,
+            "expected_commit": expected_commit,
+            "revision_matches": locked_commit == expected_commit == actual_commit,
+        }
 
     core_ok = all(commands[name]["available"] for name in CORE_COMMANDS)
-    shotcraft_ready = shotcraft is None or bool(shotcraft["library_exists"])
+    shotcraft_ready = bool(shotcraft and shotcraft["library_exists"] and shotcraft["revision_matches"])
+    jianying_root = configured_value("jianying", "draft_root")
+    jianying_root_ready = bool(jianying_root and Path(jianying_root).is_dir())
+    model_cache = configured_value("asr", "model_cache")
+    requirements_ok = (
+        (not args.require_asr or modules["faster_whisper"])
+        and (not args.require_jianying or (modules["pyJianYingDraft"] and jianying_root_ready))
+        and (not args.require_shotcraft or shotcraft_ready)
+    )
     payload = {
-        "ok": core_ok and shotcraft_ready,
+        "ok": core_ok and requirements_ok,
         "core_ok": core_ok,
         "shotcraft_ready": shotcraft_ready,
+        "requirements_ok": requirements_ok,
         "platform": platform.platform(),
         "python": {"version": sys.version.split()[0], "executable": sys.executable},
+        "runtime_config": str(runtime_config_path()),
         "commands": commands,
         "optional_modules": modules,
+        "asr": {"model_cache": model_cache, "model_cache_ready": bool(model_cache and Path(model_cache).is_dir())},
+        "jianying": {"draft_root": jianying_root, "draft_root_ready": jianying_root_ready},
         "video_shotcraft": shotcraft,
     }
     rendered = json.dumps(payload, ensure_ascii=False, indent=2)
@@ -78,7 +138,7 @@ def main() -> int:
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(rendered + "\n", encoding="utf-8")
-    return 0 if core_ok else 1
+    return 0 if payload["ok"] else 1
 
 
 if __name__ == "__main__":

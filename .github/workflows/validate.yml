@@ -18,3 +18,20 @@ jobs:
         run: python scripts/validate_skill_package.py
       - name: Run tests
         run: python -m unittest discover -s tests -v
+      - name: Validate pinned Video Shotcraft catalog
+        shell: bash
+        run: |
+          commit=$(python -c "import json; print(json.load(open('references/runtime-pins.json'))['video_shotcraft']['commit'])")
+          git clone --filter=blob:none --no-checkout https://github.com/Vincentwei1021/video-shotcraft.git .shotcraft
+          git -C .shotcraft checkout --detach "$commit"
+          python scripts/shotcraft_catalog.py --root .shotcraft --audit
+      - name: Build clean release package
+        run: python scripts/package_skill.py --output "${{ runner.temp }}/video-director-agent.zip"
+
+  windows-runtime:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate persistent runtime and clean installation
+        shell: powershell
+        run: .\tests\test_windows.ps1

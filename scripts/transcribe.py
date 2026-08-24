@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from common import ensure_file, ffprobe_media, safe_json_write
+from common import configured_value, ensure_file, ffprobe_media, safe_json_write
 
 
 def main() -> int:
@@ -15,6 +15,7 @@ def main() -> int:
     parser.add_argument("--language", default=None)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--compute-type", default="auto")
+    parser.add_argument("--model-cache", type=Path)
     args = parser.parse_args()
 
     try:
@@ -25,7 +26,16 @@ def main() -> int:
         ) from error
 
     media = ensure_file(args.media, "media")
-    model = WhisperModel(args.model, device=args.device, compute_type=args.compute_type)
+    model_cache = args.model_cache or configured_value("asr", "model_cache")
+    if model_cache:
+        model_cache = Path(model_cache).expanduser().resolve()
+        model_cache.mkdir(parents=True, exist_ok=True)
+    model = WhisperModel(
+        args.model,
+        device=args.device,
+        compute_type=args.compute_type,
+        download_root=str(model_cache) if model_cache else None,
+    )
     segments_iter, info = model.transcribe(
         str(media),
         language=args.language,
@@ -60,6 +70,7 @@ def main() -> int:
         "source": str(media),
         "media": ffprobe_media(media),
         "model": args.model,
+        "model_cache": str(model_cache) if model_cache else None,
         "language": getattr(info, "language", args.language),
         "language_probability": getattr(info, "language_probability", None),
         "segments": segments,
@@ -72,4 +83,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

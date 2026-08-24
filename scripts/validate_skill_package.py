@@ -41,6 +41,7 @@ def main() -> int:
         "README.md",
         "LICENSE",
         "references/package-boundary.md",
+        "references/runtime-pins.json",
         "references/input-contract.md",
         "references/runtime-environment.md",
         "references/director-rules.md",
@@ -48,10 +49,12 @@ def main() -> int:
         "references/qa.md",
         "scripts/new_project.py",
         "scripts/environment.ps1",
+        "scripts/configure_runtime.ps1",
         "scripts/preflight.ps1",
         "scripts/analyze_reference.py",
         "scripts/validate_plan.py",
         "scripts/validate_delivery.py",
+        "scripts/export_jianying.py",
     ]
     for relative in required:
         if not (root / relative).is_file():

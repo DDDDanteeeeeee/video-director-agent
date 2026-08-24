@@ -8,7 +8,7 @@ from pathlib import Path
 from common import safe_json_write
 
 
-DEMO_PATTERN = re.compile(r"(?:demos|template)/[^\s`'\"()]+?\.(?:tsx|ts|jsx|js)")
+DEMO_PATTERN = re.compile(r"(?:demos|template)/[^\s`'\"()（）]+?\.(?:tsx|ts|jsx|js)")
 DEMO_DIR_PATTERN = re.compile(r"(?:demos|template)/[^\s`'\"()]+/")
 SOURCE_FILE_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_.-]+\.(?:tsx|ts|jsx|js)")
 
@@ -34,12 +34,18 @@ def enrich(root: Path, item: dict) -> dict:
     demos = set(DEMO_PATTERN.findall(card_text))
     lines = card_text.splitlines()
     for index, line in enumerate(lines):
+        if DEMO_PATTERN.search(line):
+            continue
         directories = DEMO_DIR_PATTERN.findall(line)
         if not directories:
             continue
-        nearby = " ".join(lines[index : index + 4])
-        filenames = SOURCE_FILE_PATTERN.findall(nearby)
         for directory in directories:
+            suffix = line.split(directory, 1)[1]
+            filenames = SOURCE_FILE_PATTERN.findall(suffix)
+            if not filenames:
+                next_line = lines[index + 1].strip() if index + 1 < len(lines) else ""
+                if next_line.startswith("(") or next_line.startswith("（"):
+                    filenames = SOURCE_FILE_PATTERN.findall(next_line)
             for filename in filenames:
                 demos.add(directory + filename)
     demos = sorted(demos)
@@ -102,12 +108,15 @@ def main() -> int:
     parser.add_argument("--category")
     parser.add_argument("--name")
     parser.add_argument("--limit", type=int, default=8)
+    parser.add_argument("--audit", action="store_true", help="Validate every recipe and its explicitly referenced demo sources")
     parser.add_argument("--json-out", type=Path)
     args = parser.parse_args()
 
     root = args.root.expanduser().resolve()
     payload, items = load_items(root)
-    if args.name:
+    if args.audit:
+        results = [enrich(root, item) for item in items]
+    elif args.name:
         matches = [item for item in items if str(item.get("name", "")).casefold() == args.name.casefold()]
         if not matches:
             raise RuntimeError(f"No exact Video Shotcraft recipe named {args.name!r}")
@@ -126,10 +135,26 @@ def main() -> int:
         "results": results,
         "selection_rule": "Read recipe_source and every selected demo source before adapting; preserve recipe invariants and replace only content/brand skin.",
     }
+    if args.audit:
+        failures = [
+            {
+                "name": result["name"],
+                "recipe_exists": result["recipe_exists"],
+                "missing_demo_sources": result["missing_demo_sources"],
+            }
+            for result in results
+            if not result["recipe_exists"] or result["missing_demo_sources"]
+        ]
+        output = {
+            "status": "pass" if not failures else "fail",
+            "library": output["library"],
+            "library_items": len(items),
+            "failures": failures,
+        }
     if args.json_out:
         safe_json_write(args.json_out.expanduser().resolve(), output)
     print(json.dumps(output, ensure_ascii=False, indent=2))
-    return 0 if results else 2
+    return 0 if results and (not args.audit or not output["failures"]) else 2
 
 
 if __name__ == "__main__":

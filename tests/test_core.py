@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -21,6 +23,29 @@ class VideoDirectorCoreTests(unittest.TestCase):
     def test_example_plan_passes(self) -> None:
         result = validate(ROOT / "references" / "example-director-plan.json", "plan")
         self.assertEqual(result["status"], "pass", result)
+
+    def test_visual_mode_requires_a_director_reason(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            plan = json.loads((ROOT / "references" / "example-director-plan.json").read_text(encoding="utf-8"))
+            plan["beats"][0]["visual"].pop("reason")
+            path = Path(directory) / "plan.json"
+            path.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+            result = validate(path, "plan")
+            self.assertEqual(result["status"], "fail")
+            self.assertTrue(any("visual mode decision needs a reason" in error for error in result["errors"]))
+
+    def test_persistent_runtime_config_supplies_command_path(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "runtime.json"
+            config.write_text(
+                json.dumps({"schema_version": "1.0", "commands": {"python": sys.executable}}),
+                encoding="utf-8",
+            )
+            with patch.dict(
+                os.environ,
+                {"VIDEO_DIRECTOR_CONFIG": str(config), "VIDEO_DIRECTOR_PYTHON": ""},
+            ):
+                self.assertEqual(Path(command_path("python") or "").resolve(), Path(sys.executable).resolve())
 
     def test_align_script_uses_real_word_times(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -128,6 +153,13 @@ class VideoDirectorCoreTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Reveal.tsx", result.stdout)
+            audit = subprocess.run(
+                [sys.executable, str(SCRIPTS / "shotcraft_catalog.py"), "--root", str(root), "--audit"],
+                text=True,
+                encoding="utf-8",
+                capture_output=True,
+            )
+            self.assertEqual(audit.returncode, 0, audit.stderr or audit.stdout)
 
     def test_media_and_reference_dry_run(self) -> None:
         self.assertIsNotNone(command_path("ffmpeg"), "ffmpeg is required; run scripts/preflight.ps1")

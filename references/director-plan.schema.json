@@ -107,9 +107,10 @@
         },
         "visual": {
           "type": "object",
-          "required": ["mode", "start", "end", "support_layers", "assets", "overlays"],
+          "required": ["mode", "reason", "start", "end", "support_layers", "assets", "overlays"],
           "properties": {
             "mode": {"enum": ["aroll", "broll", "pip", "split", "motion-graphic", "mixed", "hold"]},
+            "reason": {"type": "string", "minLength": 1},
             "start": {"type": "number", "minimum": 0},
             "end": {"type": "number", "exclusiveMinimum": 0},
             "support_layers": {"type": "integer", "minimum": 0},

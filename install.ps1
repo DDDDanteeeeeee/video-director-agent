@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Target = (Join-Path $env:USERPROFILE '.codex\skills\video-director-agent'),
+    [string]$Target = (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.codex\skills\video-director-agent'),
     [switch]$Force
 )
 
@@ -60,7 +60,27 @@ foreach ($entry in $packageEntries) {
     if (-not (Test-Path -LiteralPath $entryPath)) {
         throw "Required package entry is missing: $entry"
     }
-    Copy-Item -LiteralPath $entryPath -Destination $targetPath -Recurse -Force -ErrorAction Stop
+    if (Test-Path -LiteralPath $entryPath -PathType Leaf) {
+        Copy-Item -LiteralPath $entryPath -Destination $targetPath -Force -ErrorAction Stop
+        continue
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $entryPath -Recurse -File) {
+        $relative = $file.FullName.Substring($source.Length).TrimStart([char[]]@(92, 47))
+        $parts = $relative -split '[\\/]'
+        if ($parts -contains '__pycache__' -or $parts -contains '.pytest_cache' -or $file.Extension -in @('.pyc', '.pyo', '.zip')) {
+            continue
+        }
+        $destination = Join-Path $targetPath $relative
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $destination -Force -ErrorAction Stop
+    }
+}
+
+$leaked = @(Get-ChildItem -LiteralPath $targetPath -Recurse -File | Where-Object {
+    $_.Extension -in @('.pyc', '.pyo', '.zip') -or $_.FullName -match '[\\/]__pycache__[\\/]'
+})
+if ($leaked.Count -gt 0) {
+    throw "Installed skill contains excluded cache/package files: $($leaked.FullName -join ', ')"
 }
 
 Write-Host "Installed Video Director Agent to $targetPath"

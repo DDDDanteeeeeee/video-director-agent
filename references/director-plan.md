@@ -27,6 +27,7 @@
   "anchor": {"label": "产品名", "start": 2.2, "end": 2.8},
   "visual": {
     "mode": "pip",
+    "reason": "人物可信度与产品证据需要同时保留",
     "start": 2.0,
     "end": 4.0,
     "support_layers": 1,

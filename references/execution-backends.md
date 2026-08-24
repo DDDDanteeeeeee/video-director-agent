@@ -19,7 +19,7 @@
 
 ## Video Shotcraft / Remotion
 
-- Bootstrap 将官方仓库固定到 `runtime-lock.json` 中的 commit，不自动追最新 main。
+- Bootstrap 使用 [runtime-pins.json](runtime-pins.json) 中经过验证的 commit 写入项目 `runtime-lock.json`，不自动追最新 main。
 - 用 `shotcraft_catalog.py` 解析准确卡名和源文件。读配方卡与 demo 源码后再复制到当前工作工程；不从 Skill 仓库跨目录 import。
 - 保留模板的运动语义、缓动、动作顺序、时值比例、hold 和已知坑；替换产品、品牌、文案和素材。
 - 一个模板只承担一个叙事任务。模板不匹配时拒绝，而不是大改到失去成熟参数。
@@ -38,5 +38,4 @@
 - 移除屏幕空间字幕、SFX 和 BGM。
 - 用户明确需要可编辑品牌文字时才从 plate 拆出；否则复杂字效烘焙以保持设计质量。
 
-`export_jianying.py` 将 plate 按 beats 切成可重排段，把字幕写成原生文字轨，把每条 SFX 写成独立轨。Windows 导出依赖 Video Shotcraft 的 Windows 适配器；首次在新机器上必须做一个短项目冒烟测试。
-
+`export_jianying.py` 将 plate 按 beats 切成可重排段，把字幕写成原生文字轨，把每条 SFX 写成独立轨，再放入用户确认的剪映草稿目录。它只依赖 `pyJianYingDraft` 和本机草稿路径，不依赖 Video Shotcraft。首次在新机器上必须做一个短项目冒烟测试。
