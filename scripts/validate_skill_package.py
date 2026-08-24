@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import json
+import py_compile
+import re
+from pathlib import Path
+
+
+LINK_PATTERN = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+PRIVATE_PATTERNS = (
+    re.compile(r"C:\\Users\\Admin", re.I),
+    re.compile(r"D:\\codexproject", re.I),
+    re.compile(r"video_runs[/\\]", re.I),
+)
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parents[1]
+    errors: list[str] = []
+    skill = root / "SKILL.md"
+    if not skill.is_file():
+        errors.append("SKILL.md is missing")
+        skill_text = ""
+    else:
+        skill_text = skill.read_text(encoding="utf-8")
+        if not skill_text.startswith("---\n") or "name: video-director-agent" not in skill_text:
+            errors.append("SKILL.md frontmatter is invalid")
+        if "[TODO" in skill_text or "TODO:" in skill_text:
+            errors.append("SKILL.md contains unfinished TODO text")
+
+    for match in LINK_PATTERN.findall(skill_text):
+        if match.startswith(("http://", "https://", "#")):
+            continue
+        target = (root / match).resolve()
+        if not target.exists():
+            errors.append(f"SKILL.md link target is missing: {match}")
+
+    required = [
+        "agents/openai.yaml",
+        "README.md",
+        "LICENSE",
+        "references/input-contract.md",
+        "references/director-rules.md",
+        "references/director-plan.md",
+        "references/qa.md",
+        "scripts/new_project.py",
+        "scripts/analyze_reference.py",
+        "scripts/validate_plan.py",
+        "scripts/validate_delivery.py",
+    ]
+    for relative in required:
+        if not (root / relative).is_file():
+            errors.append(f"required file is missing: {relative}")
+
+    for script in (root / "scripts").glob("*.py"):
+        try:
+            py_compile.compile(str(script), doraise=True)
+        except py_compile.PyCompileError as error:
+            errors.append(f"Python syntax error in {script.name}: {error.msg}")
+
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() in {".pyc", ".zip"}:
+            continue
+        if any(part in {".git", "dist", "__pycache__"} for part in path.parts):
+            continue
+        if path.suffix.lower() in {".mp4", ".mov", ".mkv", ".wav", ".mp3"}:
+            errors.append(f"media must not be bundled in the skill: {path.relative_to(root)}")
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for pattern in PRIVATE_PATTERNS:
+            if pattern.search(text):
+                errors.append(f"private/local path pattern found in {path.relative_to(root)}")
+
+    result = {"status": "pass" if not errors else "fail", "root": str(root), "errors": errors}
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if not errors else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

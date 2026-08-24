@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.video-director/
+video-runs/
+dist/
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.srt
+*.ass
+*.zip
+.DS_Store
+Thumbs.db
+

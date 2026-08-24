@@ -1,0 +1,108 @@
+---
+name: video-director-agent
+description: Direct and produce polished edited videos from a supplied script and talking-head video, with optional reference videos for pacing and visual-language analysis. Use for script-led A-roll/B-roll editing, picture-in-picture, captions, motion packaging, sound effects, template selection, rendered QA, and editable Jianying delivery; not for avatar generation or writing a script from scratch.
+metadata:
+  version: "0.1.0"
+  short-description: "脚本与口播驱动的专业视频导演、剪辑、包装和可编辑工程交付"
+---
+
+# Video Director Agent
+
+把脚本文案和口播视频变成内容驱动的专业成片。导演决策先于工具选择；Video Shotcraft、HyperFrames、Remotion、FFmpeg 和剪映导出只是执行器。
+
+## 输入路由
+
+必须输入：
+
+- 脚本文案或脚本文件。
+- 一条口播/A-roll 视频。
+
+可选输入：
+
+- 一条或多条对标视频。用户可直接在对话中上传；将其作为参考视频路径交给项目初始化与分析脚本。
+- 品牌规范、产品素材、授权 B-roll、Logo、字体、音乐或 SFX。
+- 已有字幕或逐字时间戳。
+
+用户已经给齐脚本和口播时，直接执行，不重复做需求发现或全量环境扫描。读取 [输入契约](references/input-contract.md) 和 [导演规则](references/director-rules.md)。只有存在对标视频时再读取 [对标视频分析](references/reference-video.md)。
+
+## 决策架构
+
+每个项目都由同一个 Video Director Agent 持有四类决策：
+
+1. **内容导演**：理解论点、语义锚点、情绪与口播节奏；口播原声是主时间线。
+2. **视觉导演**：逐语义段选择 A-roll、B-roll、画中画、分屏、设计型解释或干净停留。
+3. **能力导演**：为已经确定的视觉任务选择精确模板与执行器；`none` 是合法且常常更好的选择。
+4. **审核导演**：在高成本渲染前拦截素材、时序、遮挡、字幕、模板误用和廉价感问题；渲后用真实帧复核。
+
+## 标准工作流
+
+1. 运行 `scripts/new_project.py`，把输入冻结到独立 run 目录并生成哈希、媒体元数据和计划骨架。原件不可修改。
+2. 若有对标视频，运行 `scripts/analyze_reference.py`。机械分析只产生镜头节奏和抽帧证据；Agent 必须补全叙事结构、A/B-roll 比例、构图、转场、声音与审美判断。只迁移抽象语法，不复制对标片的品牌、画面、文案或受版权保护的独特表达。
+3. 优先使用用户提供的时间戳字幕。否则运行 `scripts/transcribe.py` 生成真实词级时间，再用 `scripts/align_script.py` 对齐脚本并检查覆盖率。不得按预计语速或脚本文字长度猜字幕时间。
+4. 生成 `plan/director-plan.json`。每个 beat 必须包含叙事任务、口播锚点、视觉到达时间、视觉模式、素材来源、模板决定、转场、声音和审核帧。结构见 [计划契约](references/director-plan.md)。
+5. 先锁素材再做效果。B-roll 必须有叙事作用、足够质量和来源记录；没有合适素材时使用 A-roll、产品证据或设计型解释，并明确记录缺口，不能用低质量填充物掩盖。
+6. 用 `scripts/shotcraft_catalog.py` 查询 Video Shotcraft。选中模板后必须遵循 `library.json → 配方卡全文 → 卡片指定的准确 demo 源码 → 素材适配`，保留配方命门、缓动、时值比例和 hold；不能只凭模板名字重写相似动画。
+7. 按 [执行器契约](references/execution-backends.md) 实现。主时间线保留连续口播时钟；复杂动效做成可替换的 scene insert/plate，不重建或漂移原声。
+8. 先渲代表性 4–8 秒样片，再渲低成本全片预览。通过后才做最终分辨率成片。每一阶段都运行 `scripts/validate_plan.py` 或 `scripts/validate_delivery.py`。
+9. 最终导出至少包含成片、干净底片、字幕文件、导演计划、素材来源表和 QA 报告。用户需要剪映时运行 `scripts/export_jianying.py`；镜头切点、字幕和音频可编辑，镜头内部程序动效烘焙。
+
+## 时序硬约束
+
+- 支撑画面必须在关键词之前 4–8 帧或最迟与关键词同时可识别；禁止话先说、画面后到。
+- beat 由论点、证据或情绪变化触发，不由标点、每句话或每次呼吸触发。
+- A-roll 是稳定的人物锚点，不是每句话推拉一次的运镜触发器。
+- 字幕来自真实语音时间；短语完整、进入与结束明确，并与人脸、产品和信息图保持安全区。
+- 一种强效果通常只做一次主角；镜头和信息落定后必须留出可阅读的 hold。
+- 转场需要同时检查出画与入画两侧，不允许 opacity 过渡露出不匹配的底层画面。
+- 定点返修直接走 `问题时间码 → 相邻帧检查 → 局部修复 → 局部预览 → 最终文件验证`，不得重新扫描或重做无关部分。
+
+## 能力选择
+
+- **Video Shotcraft**：成熟镜头配方、准确 demo 实现、声音资产与剪映工程导出。
+- **HyperFrames**：HTML/GSAP 主时间线、字幕、信息图、画中画、可确定性渲染。
+- **Remotion**：只有选定模板或定制镜头需要 React/逐帧实现时使用，作为 scene insert，不夺取导演权。
+- **FFmpeg/ffprobe**：媒体检查、转码、抽帧、原声保持、混音、编码和机械 QA。
+- **A-roll/直接剪切/none**：当人本身最有说服力时优先选择。
+
+不得把品牌色当成创意策略本身；品牌只负责视觉一致性，镜头质量来自内容、素材、构图、运动和声音的共同判断。
+
+## 审核门槛
+
+交付前读取 [QA 契约](references/qa.md)，至少验证：
+
+- 全片可解码、时长/帧率/分辨率正确、无意外黑帧或缺帧。
+- 每个口播锚点的画面在锚点前或同时到达。
+- 字幕与实际口播同步，不遮挡人脸、产品或证据区。
+- A-roll、B-roll、画中画、标题和字幕没有非预期遮挡。
+- 模板与叙事任务一致；未把“能用”误当成“应该用”。
+- 转场逐帧连续，没有混层、闪底、提前消失或生硬跳变。
+- 素材来源、许可与缺口已记录。
+
+任何一项失败都回到最早拥有该问题的阶段修复。没有实际渲染证据时，不得声称成片完成。
+
+## 权限与停止条件
+
+- 联网下载模板、依赖或素材前说明来源与用途并获得所需授权；不自动全局安装。
+- 公开 B-roll 仍需记录 URL、作者/站点、许可、下载时间和本地哈希。
+- 不把用户视频、脚本、字幕、品牌资料或本地绝对路径写入 Skill 仓库。
+- 用户未授权发布、上传、账号登录、付费或删除时停止在本地交付。
+- 若 ASR 覆盖率不足、素材无法证明关键主张、依赖不可用或真实帧审核失败，明确标记 `blocked`/`needs-fix`，不得用占位素材或假通过替代。
+
+## 输出契约
+
+返回：导演摘要、最终成片路径、可编辑工程路径（若请求）、计划与素材来源路径、验证证据、未解决素材缺口和剩余风险。区分 `已规划`、`已实现`、`已渲染`、`已验证`、`用户已确认`。
+
+## Observation hooks
+
+每次真实运行只在当前视频 run 中记录：Skill 版本、`runtime-lock.json`、输入哈希、参考分析状态、字幕覆盖率、计划校验结果、模板卡与 demo 路径、渲染 QA、可编辑工程结构和用户反馈。不要把用户媒体、文本、绝对路径或私有证据回写到 Skill 仓库。
+
+## Feedback hooks
+
+出现以下反馈时更新相应规则或测试：画面晚于口播、字幕错位、B-roll 不相关/低质、标题遮挡人脸或产品、模板用错、转场闪底、可编辑工程无法打开、依赖版本漂移、明确返修仍触发全量重做。先保留失败时码和验证证据，再做窄修复；不得把单次审美偏好直接升级为所有项目的硬规则。
+
+## Rollback
+
+- 运行时失败：回到最后一个通过验证的 `director-plan.json` 与低成本预览；保留 `input/`、来源表和证据，只重新生成 `work/`、`renders/`、`review/`、`delivery/` 中受影响的产物。
+- 依赖升级失败：按 `runtime-lock.json` 回到固定版本，不在失败环境继续叠加补丁。
+- Skill 升级失败：使用 `install.ps1 -Force` 创建的时间戳备份恢复上一版；先重启 Codex 并重跑 `quick_validate` 和 smoke test。
+- 不自动删除用户原件、已交付成片、剪映草稿或任何未确认可再生的数据。

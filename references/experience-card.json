@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0",
+  "experience_id": "script-aroll-semantic-video-direction",
+  "title": "Use spoken semantic anchors as the visual master clock",
+  "intent": "Produce a polished script-led edit whose B-roll, captions, motion and transitions arrive with the actual spoken meaning.",
+  "trigger": "A user supplies a script and a talking-head video and asks for automated editing, packaging, review or targeted repair.",
+  "scope": "Codex workflows for script-led talking-head explainers and product videos using FFmpeg, HyperFrames, Video Shotcraft, optional Remotion inserts, and optional Jianying export; evidence is currently limited to one verified long-form product explainer.",
+  "preconditions": [
+    "The original A-roll is available and immutable.",
+    "Word-level timestamps can be produced or supplied.",
+    "Every evidence asset has a known source or is explicitly marked as explanatory rather than photographic proof."
+  ],
+  "invariants": [
+    "The spoken performance is the master clock.",
+    "Support visuals are recognizable before or no later than their spoken anchor.",
+    "Beat changes follow claim, evidence or emotion changes rather than sentence punctuation.",
+    "Template selection happens after the visual job is defined.",
+    "Rendered frames, not source code or plans, are the final visual evidence."
+  ],
+  "procedure": [
+    {"step_id": "P1", "action": "Freeze inputs, inspect real media metadata, and create word-level timing.", "reason": "Estimated timing caused captions and visuals to trail the voice."},
+    {"step_id": "P2", "action": "Group the script into semantic beats and assign one narrative job to each beat.", "reason": "Sentence-level movement creates mechanical, low-value editing."},
+    {"step_id": "P3", "action": "Choose A-roll, evidence B-roll, PiP, designed explanation or hold before choosing an execution tool.", "reason": "Tool-first selection produced effects that did not belong to the content."},
+    {"step_id": "P4", "action": "When using a mature recipe, resolve the exact catalog entry, full card and demo source, then preserve its motion invariants while replacing content and brand skin.", "reason": "Rewriting an effect from its name discards the tuning that made the template mature."},
+    {"step_id": "P5", "action": "Render a representative sample, then a low-cost full preview, and inspect anchors, transitions and safe zones before final rendering.", "reason": "Layout, layer and transition failures were visible only in rendered frames."},
+    {"step_id": "P6", "action": "For explicit timecode feedback, inspect and repair only the affected interval, then rebuild and mechanically validate the final file.", "reason": "Targeted repair is faster and avoids unrelated regression."
+    }
+  ],
+  "evidence": [
+    {
+      "run_id": "source-run-2026-08-21-01",
+      "mode": "exploration",
+      "outcome": "success",
+      "variation": "135.3-second Chinese technical product explainer with A-roll, product evidence, PiP, motion templates, captions, SFX and Jianying delivery",
+      "verified_by": "30fps render, full decode, black-frame check, loudness check, targeted frame review, editable-draft structural check",
+      "critical_failure": false
+    }
+  ],
+  "verification": [
+    "Plan validation reports no late visual anchors or unsafe overlays.",
+    "Final file decodes fully and matches planned duration, fps and dimensions.",
+    "Rendered frames at semantic anchors and transitions pass visual review.",
+    "Captions follow real speech timing.",
+    "Editable draft track and segment counts match the plan."
+  ],
+  "failure_signals": [
+    "Visual evidence arrives after the spoken noun or state change.",
+    "Captions are generated from estimated reading speed.",
+    "A strong effect repeats per sentence without a narrative job.",
+    "A transition reveals a mismatched hidden layer.",
+    "B-roll has no provenance or cannot prove the spoken claim.",
+    "The final conclusion is based only on source code or a plan, not rendered frames."
+  ],
+  "rollback": [
+    "Return to the last passing director plan and low-cost preview.",
+    "Preserve immutable inputs and the evidence ledger.",
+    "Discard or regenerate only work products created by the failed revision."
+  ],
+  "confidence": 0.78,
+  "status": "candidate",
+  "freshness": {"observed_at": "2026-08-21", "review_after": "2026-11-21"}
+}

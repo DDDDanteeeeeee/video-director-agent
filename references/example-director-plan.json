@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0",
+  "project_id": "example",
+  "status": "plan-ready",
+  "composition": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "duration_seconds": 4.0,
+    "master_clock": "input/aroll.mp4"
+  },
+  "timing": {
+    "source": "analysis/captions.json",
+    "recognition_lead_frames": {"minimum": 4, "preferred": 6, "maximum": 8}
+  },
+  "reference_profile": null,
+  "global_constraints": {
+    "maximum_support_layers": 2,
+    "caption_safe_zone": {"x": 120, "y": 850, "width": 1680, "height": 170},
+    "face_safe_zones": [{"x": 650, "y": 80, "width": 620, "height": 720}],
+    "forbidden": ["decorative-glint-sweep", "sentence-triggered-camera-move"]
+  },
+  "beats": [
+    {
+      "id": "B01",
+      "start": 0.0,
+      "end": 2.0,
+      "script_text": "先建立问题",
+      "narrative_job": "让人物建立可信度和问题背景",
+      "energy": "establish",
+      "anchor": {"label": "问题", "start": 0.3, "end": 1.6},
+      "visual": {"mode": "aroll", "start": 0.0, "end": 2.0, "support_layers": 0, "assets": [], "overlays": []},
+      "template": {"engine": "none", "reason": "人物表达比装饰画面更有说服力"},
+      "transition_in": {"type": "none", "duration": 0.0, "motivation": "开场"},
+      "sfx": [],
+      "caption_ids": ["cap-001"],
+      "review_points": [0.3, 1.8]
+    },
+    {
+      "id": "B02",
+      "start": 2.0,
+      "end": 4.0,
+      "script_text": "再揭示解决方案",
+      "narrative_job": "用一次结构明确的揭示完成转折",
+      "energy": "reveal",
+      "anchor": {"label": "解决方案", "start": 2.2, "end": 3.2},
+      "visual": {"mode": "motion-graphic", "start": 2.0, "end": 4.0, "support_layers": 1, "assets": [], "overlays": [{"x": 120, "y": 100, "width": 420, "height": 300}]},
+      "template": {"engine": "hyperframes", "reason": "需要可读标题和一个受控状态变化"},
+      "transition_in": {"type": "cut", "duration": 0.0, "motivation": "语义从问题切到答案"},
+      "sfx": [],
+      "caption_ids": ["cap-002"],
+      "review_points": [2.0, 2.2, 3.8]
+    }
+  ],
+  "captions": [
+    {"id": "cap-001", "text": "先建立问题", "start": 0.2, "end": 1.8},
+    {"id": "cap-002", "text": "再揭示解决方案", "start": 2.1, "end": 3.8}
+  ],
+  "deliverables": {
+    "final_video": "delivery/final.mp4",
+    "clean_plate": "delivery/plate.mp4",
+    "captions": "delivery/captions.srt",
+    "jianying": null
+  }
+}
+
