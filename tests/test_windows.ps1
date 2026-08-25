@@ -62,7 +62,9 @@ try {
     New-Item -ItemType Directory -Path (Split-Path -Parent $brokenVenv) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\where.exe') -Destination $brokenVenv
     $fallbackOutput = & $shell -NoProfile -ExecutionPolicy Bypass -File $preflight -ConfigPath $config -ProjectRoot $project
-    if ($LASTEXITCODE -ne 2) { throw "unbootstrapped project preflight should return 2: $fallbackOutput" }
+    $fallbackExitCode = $LASTEXITCODE
+    $global:LASTEXITCODE = 0
+    if ($fallbackExitCode -ne 2) { throw "unbootstrapped project preflight should return 2: $fallbackOutput" }
     $fallback = ($fallbackOutput -join "`n") | ConvertFrom-Json
     if ($fallback.commands.python.source -ne 'persistent-config' -or $fallback.phase -ne 'needs-bootstrap') {
         throw 'broken project venv did not fall back to host Python and require fixed project bootstrap'
