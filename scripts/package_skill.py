@@ -13,7 +13,7 @@ EXCLUDED_SUFFIXES = {
 INCLUDED_TOP_LEVEL = {
     ".github", "agents", "references", "scripts", "tests",
     "LICENSE", "README.md", "SKILL.md", "THIRD_PARTY_NOTICES.md", "VERSION",
-    "requirements-asr.txt", "requirements-jianying.txt", "install.ps1",
+    "requirements-core.txt", "requirements-asr.txt", "requirements-jianying.txt", "install.ps1",
 }
 
 

@@ -14,12 +14,53 @@
     "recognition_lead_frames": {"minimum": 4, "preferred": 6, "maximum": 8}
   },
   "reference_profile": null,
+  "motion_board": {
+    "revision": 0,
+    "status": "pending",
+    "sheet": null,
+    "sheet_sha256": null,
+    "approval_note": "",
+    "approval": null,
+    "panels": []
+  },
+  "representative_sample": {
+    "status": "pending",
+    "start": null,
+    "end": null,
+    "beat_ids": [],
+    "reason": "",
+    "risk_coverage": [],
+    "artifact": null,
+    "artifact_sha256": null
+  },
   "global_constraints": {
     "maximum_support_layers": 2,
     "caption_safe_zone": {"x": 120, "y": 850, "width": 1680, "height": 170},
     "face_safe_zones": [{"x": 650, "y": 80, "width": 620, "height": 720}],
     "forbidden": ["decorative-glint-sweep", "sentence-triggered-camera-move"]
   },
+  "caption_style": {
+    "size": 5.0,
+    "bold": true,
+    "color": [1.0, 1.0, 1.0],
+    "align": 1,
+    "max_line_width": 0.82,
+    "transform_y": -0.72,
+    "border": {"alpha": 0.95, "color": [0.02, 0.04, 0.08], "width": 8.0},
+    "shadow": {"alpha": 0.5, "color": [0.0, 0.0, 0.0], "diffuse": 12.0, "distance": 3.0}
+  },
+  "delivery_profile": {
+    "name": "web-standard",
+    "video_codec": "h264",
+    "pixel_format": "yuv420p",
+    "audio_codec": "aac",
+    "audio_sample_rate": 48000,
+    "integrated_lufs": -16.0,
+    "lufs_tolerance": 2.0,
+    "max_true_peak_dbfs": -1.0,
+    "color_space": "bt709"
+  },
+  "audio": {"bgm": []},
   "beats": [
     {
       "id": "B01",

@@ -4,6 +4,8 @@
 
 对标视频是可选输入：用户可以直接在 Codex 对话中上传。Skill 会提取镜头长度、切点密度、节奏曲线和抽帧证据，再由导演层分析镜头语法、信息层级和声音策略；不会复制对标片的品牌、文案或独特画面。
 
+在制作 4–8 秒代表性视频样片之前，Skill 会先交付一张图片形式的动效分镜总览：每个板块至少展示主构图，模板、画中画、分屏和设计动效展示入场、主构图、停留与出场。用户确认素材、构图和效果方向后才进入代码渲染，减少高成本返工。
+
 ## 安装
 
 最直接的方式是把仓库克隆或解压到：
@@ -62,11 +64,13 @@ powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1 `
   -ExistingShotcraftRoot D:\tools\video-shotcraft
 ```
 
-核心依赖是 Node.js、Python 3.10+、FFmpeg/ffprobe 和 Git。没有可信时间戳时 ASR 是当前任务的必需依赖；需要可编辑剪映工程时，用户电脑还需安装剪映、确认草稿目录，项目环境需有 `pyJianYingDraft`。Video Shotcraft、ASR 与剪映 Python 包可由 `bootstrap.ps1` 安装到当前视频项目的 `.video-director`，不会污染系统 Python。Shotcraft 只服务视觉模板，剪映只接收最终可编辑时间线，两者没有运行依赖。详见 [运行环境契约](references/runtime-environment.md)。
+固定宿主依赖是 Node.js 22+、Python 3.10+、FFmpeg/ffprobe、npm/npx 和 Git；固定项目运行时是核心 Python 校验依赖、HyperFrames 与已完成 npm/Remotion 准备的 Video Shotcraft。它们是导演台运行条件，不因本片最后选 A-roll 或 B-roll 而省略。没有可信时间戳时再追加 ASR；需要可编辑剪映工程时再追加剪映、草稿目录和 `pyJianYingDraft`。全部项目依赖由 `bootstrap.ps1` 安装到当前视频项目的 `.video-director`，不会污染系统 Python。详见 [运行环境契约](references/runtime-environment.md)。
+
+代码驱动场景在进入剪映前完成：用户先批准动效分镜，Agent 再把最终卡片、文字和素材写入 Shotcraft/HyperFrames/Remotion 源工程并渲染 plate。剪映保留可重排的 plate、原生字幕和音频轨；模板内部素材需要修改时，通过自然语言修改随交付保留的源工程并局部重渲染，不能在剪映中把扁平视频还原为模板图层。
 
 ## 输入
 
-- 必须：脚本文案、口播/A-roll 视频。它的音频是时间线真相，画面只是 A-roll、B-roll、PiP、动效、模板等展示手段之一。
+- 必须：脚本文案、口播视频。它的音频是时间线真相；A-roll、B-roll、PiP、分屏、动效、模板与干净停留都是导演台按内容选择的平级展示手段。
 - 可选：对标视频、品牌规范、产品素材、授权 B-roll、Logo、字体、音乐/SFX、SRT 或词级时间戳。
 
 初始化示例：
@@ -86,12 +90,13 @@ python scripts\new_project.py `
 ```text
 video-run/
 ├─ project.json
+├─ run-state.json
 ├─ input/
 ├─ analysis/
 ├─ plan/director-plan.json
 ├─ work/
 ├─ renders/
-├─ review/
+├─ review/motion-board/
 └─ delivery/
 ```
 
@@ -99,4 +104,4 @@ video-run/
 
 ## 发布状态
 
-当前版本 `0.3.0`。导演规则来自一次完成机械 QA 的真实长视频交付，并已去除项目专属内容；因此经验等级为 `candidate`，不是跨多类型项目验证后的 `proven`。GitHub 发布后，应使用至少两个不同题材/画幅的真实项目做前向复测，再晋级稳定版。
+当前版本 `0.5.0`。本版把固定运行时、真实图片分镜、哈希绑定审批、代表性样片选择、顺序检查点、素材/字幕硬校验和剪映边界落实为可执行契约。导演规则仍处于 `candidate`：现有证据不足以证明跨多类型项目均稳定；应使用至少两个不同题材/画幅的真实项目做前向复测，再晋级 `proven`。

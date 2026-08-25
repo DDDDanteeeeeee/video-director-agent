@@ -51,6 +51,7 @@ $packageEntries = @(
     'SKILL.md',
     'THIRD_PARTY_NOTICES.md',
     'VERSION',
+    'requirements-core.txt',
     'requirements-asr.txt',
     'requirements-jianying.txt',
     'install.ps1'

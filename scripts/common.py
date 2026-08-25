@@ -100,6 +100,15 @@ def ffprobe_media(path: Path) -> dict[str, Any]:
         duration = float(video["duration"])
     elif payload.get("format", {}).get("duration") not in (None, "N/A"):
         duration = float(payload["format"]["duration"])
+    avg_fps = parse_fraction(video.get("avg_frame_rate")) if video else None
+    nominal_fps = parse_fraction(video.get("r_frame_rate")) if video else None
+    rotation = None
+    if video:
+        rotation = (video.get("tags") or {}).get("rotate")
+        for entry in video.get("side_data_list") or []:
+            if entry.get("rotation") is not None:
+                rotation = entry.get("rotation")
+                break
     return {
         "path": str(path.resolve()),
         "duration_seconds": round(duration or 0.0, 6),
@@ -110,9 +119,21 @@ def ffprobe_media(path: Path) -> dict[str, Any]:
             "codec": video.get("codec_name"),
             "width": video.get("width"),
             "height": video.get("height"),
-            "fps": parse_fraction(video.get("avg_frame_rate") or video.get("r_frame_rate")),
+            "fps": avg_fps or nominal_fps,
+            "avg_fps": avg_fps,
+            "nominal_fps": nominal_fps,
+            "variable_frame_rate": bool(avg_fps and nominal_fps and abs(avg_fps - nominal_fps) > 0.01),
             "frames": int(video["nb_frames"]) if str(video.get("nb_frames", "")).isdigit() else None,
             "pix_fmt": video.get("pix_fmt"),
+            "sample_aspect_ratio": video.get("sample_aspect_ratio"),
+            "display_aspect_ratio": video.get("display_aspect_ratio"),
+            "rotation_degrees": float(rotation) if rotation not in (None, "") else 0.0,
+            "start_time": float(video["start_time"]) if video.get("start_time") not in (None, "N/A") else None,
+            "time_base": video.get("time_base"),
+            "color_range": video.get("color_range"),
+            "color_space": video.get("color_space"),
+            "color_transfer": video.get("color_transfer"),
+            "color_primaries": video.get("color_primaries"),
         },
         "audio": None
         if not audio
@@ -120,6 +141,10 @@ def ffprobe_media(path: Path) -> dict[str, Any]:
             "codec": audio.get("codec_name"),
             "sample_rate": int(audio["sample_rate"]) if str(audio.get("sample_rate", "")).isdigit() else None,
             "channels": audio.get("channels"),
+            "channel_layout": audio.get("channel_layout"),
+            "sample_fmt": audio.get("sample_fmt"),
+            "start_time": float(audio["start_time"]) if audio.get("start_time") not in (None, "N/A") else None,
+            "duration_seconds": float(audio["duration"]) if audio.get("duration") not in (None, "N/A") else None,
         },
     }
 

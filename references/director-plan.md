@@ -9,7 +9,11 @@
 - `composition`：`width`、`height`、`fps`、`duration_seconds`、`master_clock`。
 - `timing`：真实时间戳来源和识别提前帧要求。
 - `reference_profile`：无对标片时为 `null`；有时记录机械指标、定性画像与不可复制项。
+- `motion_board`：代表性视频样片之前的真实图片分镜、revision、图片哈希和哈希绑定的用户审批；详细契约见 [动效分镜](motion-board.md)。
+- `representative_sample`：导演台选择的 4–8 秒区间、覆盖 beat、选择理由与高风险覆盖项；不是固定取开头。
 - `global_constraints`：最大支持层数、字幕安全区、人脸安全区和禁用机制。
+- `caption_style`：剪映原生字幕的可编辑样式，不在导出器中硬编码。
+- `delivery_profile`：编码、像素格式、色彩、采样率、目标响度和峰值门槛。
 - `beats`：按时间排序的语义段。
 - `captions`：内嵌 cue 或字幕 JSON 路径。
 - `deliverables`：成片、clean plate、字幕和可编辑工程。
@@ -60,6 +64,7 @@
 ## 校验阶段
 
 - `--stage plan`：检查结构、时间覆盖、画面晚于口播、层数、安全区、模板决定和转场动机。
-- `--stage final`：额外检查素材、配方卡、demo 源码和字幕真实存在。
+- `--stage board`：解码真实图片，核对尺寸/哈希、逐 beat 状态、4–8 秒样片选择，以及绑定当前计划与素材版本的用户批准。未通过不得制作视频样片。
+- `--stage final`：额外检查素材来源、许可、质量/水印审核、素材哈希、配方卡、demo 源码、字幕 cue 时间和 caption ID 引用。
 
 示例文件见 [example-director-plan.json](example-director-plan.json)。

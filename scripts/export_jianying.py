@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from common import configured_value, ensure_file, ffprobe_media, safe_json_write
+from validate_plan import validate as validate_director_plan
 
 
 def seconds_to_us(seconds: float) -> int:
@@ -76,6 +77,12 @@ def main() -> int:
     parser.add_argument("--staging-root", type=Path, required=True)
     parser.add_argument("--draft-root", type=Path, help="Confirmed Jianying draft root; persistent config is used when omitted")
     parser.add_argument("--draft-name", required=True)
+    parser.add_argument(
+        "--editable-assets-manifest",
+        type=Path,
+        help="Deprecated alias for --source-project-manifest; archived for code-driven rerendering and never registered as a Jianying material",
+    )
+    parser.add_argument("--source-project-manifest", type=Path, help="Optional source-scene/provenance manifest archived beside the draft")
     parser.add_argument("--install", action="store_true", help="Copy the validated staged draft into the configured Jianying draft root")
     parser.add_argument("--bundle", action="store_true", help="Copy media into the installed Jianying project")
     parser.add_argument("--shotcraft-root", type=Path, help=argparse.SUPPRESS)
@@ -101,7 +108,16 @@ def main() -> int:
     plate = ensure_file(args.plate, "clean plate")
     plan_path = ensure_file(args.plan, "director plan")
     captions_path = ensure_file(args.captions, "captions JSON")
+    source_manifest = args.source_project_manifest or args.editable_assets_manifest
+    source_manifest_payload = None
+    source_manifest_path = None
+    if source_manifest:
+        source_manifest_path = ensure_file(source_manifest, "source project manifest")
+        source_manifest_payload = json.loads(source_manifest_path.read_text(encoding="utf-8-sig"))
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    plan_validation = validate_director_plan(plan_path, "final")
+    if plan_validation["status"] != "pass":
+        raise ValueError("Director plan is not final-ready: " + "; ".join(plan_validation["errors"][:8]))
     captions_payload = json.loads(captions_path.read_text(encoding="utf-8"))
     captions = (
         captions_payload.get("cues") or captions_payload.get("captions")
@@ -129,8 +145,11 @@ def main() -> int:
     script.append_track(draft.TrackSpec(draft.TrackType.text, name="字幕_可编辑"))
 
     sfx_rows = [cue for beat in beats for cue in (beat.get("sfx") or [])]
+    bgm_rows = (plan.get("audio") or {}).get("bgm") or []
     for index in range(len(sfx_rows)):
         script.append_track(draft.TrackSpec(draft.TrackType.audio, name=f"SFX_{index + 1:02d}"))
+    for index in range(len(bgm_rows)):
+        script.append_track(draft.TrackSpec(draft.TrackType.audio, name=f"BGM_{index + 1:02d}"))
 
     video_material = draft.VideoMaterial(str(plate))
     for beat in beats:
@@ -141,10 +160,20 @@ def main() -> int:
         source = draft.Timerange(seconds_to_us(source_start), seconds_to_us(end - start))
         script.add_segment(draft.VideoSegment(video_material, target, source_timerange=source), "底片_可重排镜头")
 
-    text_style = draft.TextStyle(size=5.0, bold=True, color=(1.0, 1.0, 1.0), align=1, auto_wrapping=True, max_line_width=0.82)
-    text_border = draft.TextBorder(alpha=0.95, color=(0.02, 0.04, 0.08), width=8.0)
-    text_shadow = draft.TextShadow(alpha=0.5, color=(0.0, 0.0, 0.0), diffuse=12.0, distance=3.0)
-    text_position = draft.ClipSettings(transform_y=-0.72)
+    caption_style = plan.get("caption_style") or {}
+    border = caption_style.get("border") or {}
+    shadow = caption_style.get("shadow") or {}
+    text_style = draft.TextStyle(
+        size=float(caption_style.get("size", 5.0)),
+        bold=bool(caption_style.get("bold", True)),
+        color=tuple(caption_style.get("color", (1.0, 1.0, 1.0))),
+        align=int(caption_style.get("align", 1)),
+        auto_wrapping=True,
+        max_line_width=float(caption_style.get("max_line_width", 0.82)),
+    )
+    text_border = draft.TextBorder(alpha=float(border.get("alpha", 0.95)), color=tuple(border.get("color", (0.02, 0.04, 0.08))), width=float(border.get("width", 8.0)))
+    text_shadow = draft.TextShadow(alpha=float(shadow.get("alpha", 0.5)), color=tuple(shadow.get("color", (0.0, 0.0, 0.0))), diffuse=float(shadow.get("diffuse", 12.0)), distance=float(shadow.get("distance", 3.0)))
+    text_position = draft.ClipSettings(transform_y=float(caption_style.get("transform_y", -0.72)))
     for cue in captions:
         start = float(cue["start"])
         end = float(cue["end"])
@@ -175,15 +204,33 @@ def main() -> int:
             f"SFX_{index:02d}",
         )
 
+    for index, cue in enumerate(bgm_rows, start=1):
+        path_value = Path(cue["path"]).expanduser()
+        path = ensure_file(path_value if path_value.is_absolute() else plan_path.parent.parent / path_value, f"BGM {index}")
+        start = float(cue["start"])
+        material = draft.AudioMaterial(str(path))
+        requested_end = float(cue.get("end", total_duration))
+        duration_us = min(material.duration, seconds_to_us(min(total_duration, requested_end) - start))
+        script.add_segment(draft.AudioSegment(material, draft.Timerange(seconds_to_us(start), duration_us), volume=float(cue.get("volume", 0.25))), f"BGM_{index:02d}")
+
     script.save()
     draft_dir = staging / draft_name
+    if source_manifest_payload is not None:
+        safe_json_write(
+            draft_dir / "source-project-manifest.json",
+            {
+                "schema_version": "1.0",
+                "purpose": "code-driven-rerender-source; not a Jianying-native material set",
+                "source": str(source_manifest_path),
+                "manifest": source_manifest_payload,
+            },
+        )
     content = json.loads((draft_dir / "draft_content.json").read_text(encoding="utf-8"))
     tracks = content.get("tracks", [])
     segments = sum(len(track.get("segments", [])) for track in tracks)
-    expected_segments = len(beats) + len(captions) + len(sfx_rows)
+    expected_segments = len(beats) + len(captions) + len(sfx_rows) + len(bgm_rows)
     if segments != expected_segments:
         raise RuntimeError(f"Unexpected Jianying segment count: expected {expected_segments}, got {segments}")
-
     result = {
         "status": "pass",
         "draft": str(draft_dir),
@@ -192,9 +239,12 @@ def main() -> int:
         "video_segments": len(beats),
         "caption_segments": len(captions),
         "sfx_segments": len(sfx_rows),
+        "bgm_segments": len(bgm_rows),
         "installed": None,
         "bundled_media": 0,
         "shotcraft_dependency": False,
+        "code_driven_source_manifest": str(draft_dir / "source-project-manifest.json") if source_manifest_payload is not None else None,
+        "template_internal_layers_editable_in_jianying": False,
     }
     if args.install:
         installed, bundled = install_staged_draft(draft_dir, draft_root, draft_name, args.bundle)

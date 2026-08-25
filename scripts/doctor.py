@@ -63,10 +63,13 @@ def main() -> int:
 
     commands = {name: command_version(name) for name in CORE_COMMANDS}
     modules = {
+        "jsonschema": importlib.util.find_spec("jsonschema") is not None,
+        "PIL": importlib.util.find_spec("PIL") is not None,
         "faster_whisper": importlib.util.find_spec("faster_whisper") is not None,
         "pyJianYingDraft": importlib.util.find_spec("pyJianYingDraft") is not None,
     }
     shotcraft = None
+    hyperframes = None
     if args.project_root:
         runtime = args.project_root.expanduser().resolve() / ".video-director"
         lock_path = runtime / "runtime-lock.json"
@@ -80,6 +83,8 @@ def main() -> int:
             except (json.JSONDecodeError, OSError):
                 pass
         library = candidate / "gallery" / "api" / "library.json"
+        package_lock = candidate / "package-lock.json"
+        installed_node_lock = candidate / "node_modules" / ".package-lock.json"
         locked_commit = None
         if lock_path.is_file():
             try:
@@ -107,22 +112,36 @@ def main() -> int:
             "actual_commit": actual_commit,
             "expected_commit": expected_commit,
             "revision_matches": locked_commit == expected_commit == actual_commit,
+            "package_lock_exists": package_lock.is_file(),
+            "node_dependencies_ready": installed_node_lock.is_file(),
         }
+        hyperframes_pin = pins["hyperframes"]["version"]
+        hyperframes_path = runtime / "node-runtime" / "node_modules" / ".bin" / ("hyperframes.cmd" if platform.system() == "Windows" else "hyperframes")
+        locked_hyperframes = None
+        if lock_path.is_file():
+            try:
+                locked_hyperframes = json.loads(lock_path.read_text(encoding="utf-8-sig")).get("hyperframes", {}).get("version")
+            except (json.JSONDecodeError, OSError):
+                pass
+        hyperframes = {"executable": str(hyperframes_path), "available": hyperframes_path.is_file(), "expected_version": hyperframes_pin, "locked_version": locked_hyperframes, "version_matches": locked_hyperframes == hyperframes_pin}
 
     core_ok = all(commands[name]["available"] for name in CORE_COMMANDS)
-    shotcraft_ready = bool(shotcraft and shotcraft["library_exists"] and shotcraft["revision_matches"])
+    shotcraft_ready = bool(shotcraft and shotcraft["library_exists"] and shotcraft["revision_matches"] and shotcraft["package_lock_exists"] and shotcraft["node_dependencies_ready"])
+    fixed_project_ready = bool(args.project_root and modules["jsonschema"] and modules["PIL"] and shotcraft_ready and hyperframes and hyperframes["available"] and hyperframes["version_matches"])
     jianying_root = configured_value("jianying", "draft_root")
     jianying_root_ready = bool(jianying_root and Path(jianying_root).is_dir())
     model_cache = configured_value("asr", "model_cache")
     requirements_ok = (
         (not args.require_asr or modules["faster_whisper"])
         and (not args.require_jianying or (modules["pyJianYingDraft"] and jianying_root_ready))
+        and (not args.project_root or fixed_project_ready)
         and (not args.require_shotcraft or shotcraft_ready)
     )
     payload = {
         "ok": core_ok and requirements_ok,
         "core_ok": core_ok,
         "shotcraft_ready": shotcraft_ready,
+        "fixed_project_ready": fixed_project_ready,
         "requirements_ok": requirements_ok,
         "platform": platform.platform(),
         "python": {"version": sys.version.split()[0], "executable": sys.executable},
@@ -132,6 +151,7 @@ def main() -> int:
         "asr": {"model_cache": model_cache, "model_cache_ready": bool(model_cache and Path(model_cache).is_dir())},
         "jianying": {"draft_root": jianying_root, "draft_root_ready": jianying_root_ready},
         "video_shotcraft": shotcraft,
+        "hyperframes": hyperframes,
     }
     rendered = json.dumps(payload, ensure_ascii=False, indent=2)
     print(rendered)

@@ -12,9 +12,18 @@ $shell = (Get-Process -Id $PID).Path
 
 try {
     New-Item -ItemType Directory -Path $bin, $draftRoot, (Split-Path -Parent $leak) -Force | Out-Null
+    $versions = @{
+        python = 'Python 3.12.4'
+        ffmpeg = 'ffmpeg version 7.1'
+        ffprobe = 'ffprobe version 7.1'
+        node = 'v22.14.0'
+        npm = '10.9.2'
+        npx = '10.9.2'
+        git = 'git version 2.47.1.windows.1'
+    }
     foreach ($name in @('python', 'ffmpeg', 'ffprobe', 'node', 'npm', 'npx', 'git')) {
         $path = Join-Path $bin "$name.cmd"
-        Set-Content -LiteralPath $path -Encoding ascii -Value "@echo off`r`necho $name test-version`r`nexit /b 0"
+        Set-Content -LiteralPath $path -Encoding ascii -Value "@echo off`r`necho $($versions[$name])`r`nexit /b 0"
     }
 
     & (Join-Path $root 'scripts\configure_runtime.ps1') `
@@ -53,10 +62,10 @@ try {
     New-Item -ItemType Directory -Path (Split-Path -Parent $brokenVenv) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\where.exe') -Destination $brokenVenv
     $fallbackOutput = & $shell -NoProfile -ExecutionPolicy Bypass -File $preflight -ConfigPath $config -ProjectRoot $project
-    if ($LASTEXITCODE -ne 0) { throw "fallback preflight failed: $fallbackOutput" }
+    if ($LASTEXITCODE -ne 2) { throw "unbootstrapped project preflight should return 2: $fallbackOutput" }
     $fallback = ($fallbackOutput -join "`n") | ConvertFrom-Json
-    if ($fallback.commands.python.source -ne 'persistent-config') {
-        throw 'broken project venv did not fall back to the persistent host Python'
+    if ($fallback.commands.python.source -ne 'persistent-config' -or $fallback.phase -ne 'needs-bootstrap') {
+        throw 'broken project venv did not fall back to host Python and require fixed project bootstrap'
     }
 
     Set-Content -LiteralPath $leak -Encoding ascii -Value 'cache'

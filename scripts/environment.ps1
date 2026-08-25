@@ -67,6 +67,23 @@ function Get-VdaCommandVersion {
     return $null
 }
 
+function Test-VdaVersionAtLeast {
+    param(
+        [string]$VersionText,
+        [string]$Minimum
+    )
+    if (-not $VersionText -or -not $Minimum) {
+        return $false
+    }
+    $match = [regex]::Match($VersionText, '(\d+)\.(\d+)(?:\.(\d+))?')
+    if (-not $match.Success) {
+        return $false
+    }
+    $actual = [version]("{0}.{1}.{2}" -f $match.Groups[1].Value, $match.Groups[2].Value, $(if ($match.Groups[3].Success) { $match.Groups[3].Value } else { '0' }))
+    $required = [version]$Minimum
+    return $actual -ge $required
+}
+
 function Get-VdaCommandCandidates {
     param(
         [Parameter(Mandatory = $true)]

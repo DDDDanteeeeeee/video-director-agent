@@ -1,8 +1,13 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
+  "python_minimum": "3.10",
+  "node_minimum": "22.0",
   "video_shotcraft": {
     "repository": "https://github.com/Vincentwei1021/video-shotcraft.git",
     "commit": "986427ee909a14dfaa96f6fa6cd7cfaa69b55881"
   },
-  "hyperframes": "0.7.107"
+  "hyperframes": {
+    "package": "hyperframes",
+    "version": "0.7.107"
+  }
 }
