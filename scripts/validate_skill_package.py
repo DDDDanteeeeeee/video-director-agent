@@ -29,6 +29,13 @@ def main() -> int:
         if "[TODO" in skill_text or "TODO:" in skill_text:
             errors.append("SKILL.md contains unfinished TODO text")
 
+    readme = root / "README.md"
+    if readme.is_file():
+        readme_text = readme.read_text(encoding="utf-8")
+        for heading in ("### 这是什么", "### 谁在用", "### 怎么用", "### 出问题找谁"):
+            if heading not in readme_text:
+                errors.append(f"README.md is missing delivery asset heading: {heading}")
+
     for match in LINK_PATTERN.findall(skill_text):
         if match.startswith(("http://", "https://", "#")):
             continue
@@ -41,8 +48,12 @@ def main() -> int:
         "README.md",
         "LICENSE",
         "references/package-boundary.md",
+        "references/delivery/README.md",
+        "references/delivery/project-delivery.md",
         "references/runtime-pins.json",
         "references/input-contract.md",
+        "references/avatar-requests.md",
+        "references/avatar-requests.schema.json",
         "references/runtime-environment.md",
         "references/director-rules.md",
         "references/asset-ledger.md",
@@ -51,6 +62,9 @@ def main() -> int:
         "references/qa.md",
         "requirements-core.txt",
         "scripts/new_project.py",
+        "scripts/validate_avatar_requests.py",
+        "scripts/approve_avatar_requests.py",
+        "scripts/attach_media.py",
         "scripts/environment.ps1",
         "scripts/configure_runtime.ps1",
         "scripts/preflight.ps1",

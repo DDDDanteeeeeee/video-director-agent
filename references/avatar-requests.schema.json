@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/video-director-agent/avatar-requests.schema.json",
+  "title": "Selective avatar generation request",
+  "type": "object",
+  "required": ["schema_version", "project_id", "script_sha256", "status", "master_audio", "delivery_defaults", "segments", "approval"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "project_id": {"type": "string", "minLength": 1},
+    "script_sha256": {"type": "string", "pattern": "^[A-Fa-f0-9]{64}$"},
+    "status": {"enum": ["draft", "ready-for-review", "approved", "received"]},
+    "master_audio": {
+      "type": "object",
+      "required": ["required", "status", "path", "rule"],
+      "properties": {
+        "required": {"const": true},
+        "status": {"enum": ["pending", "ready"]},
+        "path": {"type": ["string", "null"]},
+        "rule": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    },
+    "delivery_defaults": {
+      "type": "object",
+      "required": ["width", "height", "fps", "head_handle_seconds", "tail_handle_seconds", "background"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "fps": {"type": "number", "exclusiveMinimum": 0},
+        "head_handle_seconds": {"type": "number", "minimum": 0},
+        "tail_handle_seconds": {"type": "number", "minimum": 0},
+        "background": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    },
+    "segments": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/segment"}
+    },
+    "approval": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["approved_by", "approved_at", "note", "content_sha256"],
+          "properties": {
+            "approved_by": {"type": "string", "minLength": 1},
+            "approved_at": {"type": "string", "minLength": 1},
+            "note": {"type": "string", "minLength": 1},
+            "content_sha256": {"type": "string", "pattern": "^[A-Fa-f0-9]{64}$"}
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "segment": {
+      "type": "object",
+      "required": ["id", "script_text", "narrative_job", "use_reason", "visual_mode", "priority", "framing", "direction", "estimated_duration_seconds", "required", "status", "timing"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^AV[0-9]{2,}$"},
+        "script_text": {"type": "string", "minLength": 1},
+        "narrative_job": {"type": "string", "minLength": 1},
+        "use_reason": {"type": "string", "minLength": 1},
+        "visual_mode": {"enum": ["aroll-full", "pip", "split", "cutout"]},
+        "priority": {"enum": ["required", "preferred", "optional"]},
+        "framing": {"enum": ["medium", "medium-close", "close", "custom"]},
+        "direction": {
+          "type": "object",
+          "required": ["expression", "gaze", "gesture", "negative_space"],
+          "properties": {
+            "expression": {"type": "string", "minLength": 1},
+            "gaze": {"type": "string", "minLength": 1},
+            "gesture": {"type": "string", "minLength": 1},
+            "negative_space": {"type": "string", "minLength": 1}
+          }
+        },
+        "estimated_duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+        "required": {"type": "boolean"},
+        "status": {"enum": ["planned", "approved-for-generation", "received", "rejected"]},
+        "timing": {
+          "type": "object",
+          "required": ["start", "end"],
+          "properties": {
+            "start": {"type": "number", "minimum": 0},
+            "end": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "media": {"type": ["object", "null"]}
+      },
+      "additionalProperties": true
+    }
+  }
+}

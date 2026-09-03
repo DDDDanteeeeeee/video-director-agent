@@ -8,7 +8,7 @@
 |---|---|
 | `SKILL.md`、`agents/openai.yaml` | 触发、调度、导演决策和权限规则 |
 | `references/` | 输入、导演计划、模板选择、执行器、剪映、QA 和来源契约 |
-| `scripts/*.py` | 项目初始化、参考片分析、字幕/脚本对齐、计划校验、成片 QA、剪映草稿导出 |
+| `scripts/*.py` | 脚本与完整口播初始化、数字人请求审批与回传入轨、参考片分析、字幕/脚本对齐、计划校验、成片 QA、剪映草稿导出 |
 | `scripts/preflight.ps1`、`scripts/environment.ps1` | 只读检查本机环境并生成缺失项报告 |
 | `scripts/configure_runtime.ps1` | 经用户授权后，把已经存在的外部工具路径持久记录到用户配置；不安装工具 |
 | `scripts/bootstrap.ps1`、`requirements-*.txt` | 在用户明确授权后准备当前视频项目的隔离 Python 依赖和固定版本 Video Shotcraft |

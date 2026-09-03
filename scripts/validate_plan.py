@@ -221,6 +221,10 @@ def validate(plan_path: Path, stage: str) -> dict[str, Any]:
     composition = plan.get("composition") or {}
     fps = float(composition.get("fps") or 0)
     duration = float(composition.get("duration_seconds") or 0)
+    if not composition.get("master_clock"):
+        errors.append("timed plan requires composition.master_clock")
+    if duration <= 0:
+        errors.append("timed plan requires a positive composition.duration_seconds")
     if not beats:
         errors.append("beats must be a non-empty list")
     constraints = plan.get("global_constraints") or {}

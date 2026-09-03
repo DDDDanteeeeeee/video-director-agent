@@ -1,21 +1,26 @@
 ---
 name: video-director-agent
-description: Direct and produce polished edited videos from a supplied script and talking-head video, with optional reference videos for pacing and visual-language analysis. Use for script-led A-roll/B-roll editing, picture-in-picture, captions, motion packaging, sound effects, template selection, rendered QA, and editable Jianying delivery; not for avatar generation or writing a script from scratch.
+description: Plan and produce polished script-led videos using either a full talking-head recording or a director-selected set of avatar clips plus complete master narration audio. Use for selective A-roll requests, A-roll/B-roll/PiP decisions, captions, motion packaging, sound effects, template selection, rendered QA, and editable Jianying delivery; it plans avatar generation but does not call an avatar generator or write the script from scratch.
 metadata:
-  version: "0.5.0"
-  short-description: "脚本与口播驱动的专业视频导演、剪辑、包装和可编辑工程交付"
+  version: "0.6.0"
+  short-description: "脚本与完整口播先行、按需数字人的视频导演和交付"
 ---
 
 # Video Director Agent
 
-把脚本文案和口播视频变成内容驱动的专业成片。导演决策先于工具选择；Video Shotcraft、HyperFrames、Remotion、FFmpeg 和剪映导出只是执行器。
+把脚本文案、完整声音主时钟与按需人物素材变成内容驱动的专业成片。导演决策先于数字人生成和工具选择；Video Shotcraft、HyperFrames、Remotion、FFmpeg 和剪映导出只是执行器。
 
 ## 输入路由
 
-必须输入：
+启动选择性数字人导演规划必须输入：
 
 - 脚本文案或脚本文件。
-- 一条口播/A-roll 视频。
+- 一条覆盖全文的完整口播音频；它从项目初始化起就是主时间线。
+
+数字人片段是后续输入：
+
+- **选择性数字人路径（默认）**：导演先按真实音频时间轴输出片段清单，用户只生成并回传清单中的数字人片段。
+- **兼容路径**：也可在初始化时直接提供一条覆盖全文、同时包含音频的口播/A-roll 视频。
 
 可选输入：
 
@@ -23,7 +28,7 @@ metadata:
 - 品牌规范、产品素材、授权 B-roll、Logo、字体、音乐或 SFX。
 - 已有字幕或逐字时间戳。
 
-用户已经给齐脚本和口播时，不重复做需求发现或全量环境扫描；先执行一次轻量环境预检，再直接制作。读取 [包边界](references/package-boundary.md)、[输入契约](references/input-contract.md)、[运行环境契约](references/runtime-environment.md) 和 [导演规则](references/director-rules.md)。只有存在对标视频时再读取 [对标视频分析](references/reference-video.md)。
+用户给齐脚本和完整口播音频时，创建 `selective-avatar` run；先完成真实词级对齐，再按 [选择性数字人契约](references/avatar-requests.md) 输出带精确时间码的 `plan/avatar-requests.json`，不得要求用户先生成整段数字人视频。用户已经给齐输入时，不重复做需求发现或全量环境扫描。读取 [包边界](references/package-boundary.md)、[输入契约](references/input-contract.md)、[运行环境契约](references/runtime-environment.md) 和 [导演规则](references/director-rules.md)。只有存在对标视频时再读取 [对标视频分析](references/reference-video.md)。
 
 ## 环境前置门禁
 
@@ -41,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -JsonOut prefligh
 
 每个项目都由同一个 Video Director Agent 持有四类决策：
 
-1. **内容导演**：理解论点、语义锚点、情绪与口播节奏；口播原声是主时间线。
+1. **内容导演**：先理解论点、语义锚点和情绪，并决定哪些文案真正需要人物出镜；完整口播原声是主时间线。
 2. **视觉导演**：逐语义段在 A-roll、B-roll、画中画、分屏、产品/UI 证据、设计型解释、成熟模板和干净停留之间做选择。这些都是平级可选方法；输入内容、证据质量和叙事任务决定选择，A-roll 与 B-roll 都不是预设主轨或固定比例。
 3. **能力导演**：为已经确定的视觉任务选择精确模板与执行器；`none` 是合法且常常更好的选择。
 4. **审核导演**：在高成本渲染前拦截素材、时序、遮挡、字幕、模板误用和廉价感问题；渲后用真实帧复核。
@@ -49,16 +54,18 @@ powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -JsonOut prefligh
 ## 标准工作流
 
 0. 执行固定宿主预检；宿主通过后创建 run，始终 bootstrap 核心项目运行时，随后执行项目预检。只有 ASR 与剪映按本片需求启用。宿主未通过时不得读取用户媒体；项目依赖未通过时不得进入高成本制作。
-1. 运行 `scripts/new_project.py`，把输入冻结到独立 run 目录并生成哈希、媒体元数据和计划骨架。原件不可修改。调用 Python 脚本时优先使用当前项目 `.video-director/.venv` 中的解释器。
-2. 若有对标视频，运行 `scripts/analyze_reference.py`。机械分析只产生镜头节奏和抽帧证据；Agent 必须补全叙事结构、A/B-roll 比例、构图、转场、声音与审美判断。只迁移抽象语法，不复制对标片的品牌、画面、文案或受版权保护的独特表达。
-3. 优先使用用户提供的时间戳字幕。否则运行 `scripts/transcribe.py` 生成真实词级时间，再用 `scripts/align_script.py` 对齐脚本并检查覆盖率。不得按预计语速或脚本文字长度猜字幕时间。
-4. 生成 `plan/director-plan.json`。每个 beat 必须包含叙事任务、口播锚点、视觉到达时间、视觉模式及选择理由、素材来源、模板决定、转场、声音和审核帧。不能先假定 A-roll 再寻找装饰层。结构见 [计划契约](references/director-plan.md)。
-5. 先锁素材再做效果。按 [素材账本](references/asset-ledger.md) 记录路径哈希、来源、许可、叙事角色、质量和水印审核；没有合适素材时重新选择 A-roll、产品证据、设计型解释或干净停留，并明确记录缺口，不能用低质量填充物掩盖。
-6. 用 `scripts/shotcraft_catalog.py` 查询 Video Shotcraft。选中模板后必须遵循 `library.json → 配方卡全文 → 卡片指定的准确 demo 源码 → 素材适配`，保留配方命门、缓动、时值比例和 hold；不能只凭模板名字重写相似动画。
-7. 在写动效代码和渲染视频前制作 [动效分镜](references/motion-board.md)。用真实候选素材和选定模板的静态状态图展示主构图；使用模板、画中画、分屏或设计动效的 beat 还要展示 entry、hero、hold、exit。先运行 `build_motion_board.py` 生成可解码总览并冻结图片哈希；用户明确批准后才运行 `approve_motion_board.py`，把批准绑定到当前计划、样片区间、面板和总览图的哈希。批准前不得渲染视频样片。
-8. 按 [执行器契约](references/execution-backends.md) 实现。主时间线保留连续口播时钟；复杂动效做成可替换的 scene insert/plate，不重建或漂移原声。
-9. 导演台必须在计划中选择 4–8 秒代表性样片区间，说明它覆盖的高风险项（时序、模板、转场、字幕、声音、安全区或素材质量），不能固定取开头。分镜批准后先渲该样片，再渲低成本全片预览；通过后才做最终分辨率成片。每一阶段都运行验证器并按 [Run 状态契约](references/run-state.md) 写入顺序检查点，连接中断后只从最后一个哈希有效的检查点恢复。
-10. 最终导出至少包含成片、干净底片、字幕文件、导演计划、动效分镜、素材来源表、代码驱动场景源工程和 QA 报告。Video Shotcraft/HyperFrames/Remotion 的卡片、文字与视觉素材必须在分镜批准后写入源工程并完成渲染；进入剪映后不能把烘焙 plate 还原成原生图层。需要修改模板内部素材时，由自然语言驱动 Agent 修改源工程并局部重渲染。用户需要剪映时运行 `scripts/export_jianying.py`，将 clean plate、原生字幕和音频轨写入用户确认的草稿目录；剪映负责片段重排、字幕、声音和普通后期微调，不负责代码模板内部替换。
+1. 运行 `scripts/new_project.py --script ... --master-audio ...`，把脚本和完整口播音频冻结到独立 run，生成哈希、媒体元数据和计划骨架；完整音频立即成为 `master_clock`。原件不可修改。调用 Python 脚本时优先使用当前项目 `.video-director/.venv` 中的解释器。
+2. 优先使用用户提供的时间戳字幕。否则运行 `scripts/transcribe.py` 生成真实词级时间，再用 `scripts/align_script.py` 对齐脚本并检查覆盖率。不得按预计语速、数字人片段时长或脚本文字长度猜时间。
+3. 内容导演根据真实时间轴完成 `plan/avatar-requests.json`：逐段写明原文、精确起止时间、人物出现的叙事理由、全屏/PiP/分屏/抠像用途、景别、表情、视线、手势、留白、优先级和首尾把手。先给用户审核；明确批准后运行 `approve_avatar_requests.py`。
+4. 用户只生成获批片段并回传。运行 `attach_media.py` 校验清单 ID、视频流、哈希、时长和必需片段；数字人素材只作为画面层，完整口播继续保持 `master_clock`。
+5. 若有对标视频，运行 `scripts/analyze_reference.py`。机械分析只产生镜头节奏和抽帧证据；Agent 必须补全叙事结构、A/B-roll 比例、构图、转场、声音与审美判断。只迁移抽象语法，不复制对标片的品牌、画面、文案或受版权保护的独特表达。
+6. 把 `plan/director-plan.json` 升级为完整定时计划。每个 beat 必须包含叙事任务、口播锚点、视觉到达时间、视觉模式及选择理由、素材来源、模板决定、转场、声音和审核帧。不能先假定 A-roll 再寻找装饰层。结构见 [计划契约](references/director-plan.md)。
+7. 先锁素材再做效果。按 [素材账本](references/asset-ledger.md) 记录路径哈希、来源、许可、叙事角色、质量和水印审核；没有合适素材时重新选择 A-roll、产品证据、设计型解释或干净停留，并明确记录缺口，不能用低质量填充物掩盖。
+8. 用 `scripts/shotcraft_catalog.py` 查询 Video Shotcraft。选中模板后必须遵循 `library.json → 配方卡全文 → 卡片指定的准确 demo 源码 → 素材适配`，保留配方命门、缓动、时值比例和 hold；不能只凭模板名字重写相似动画。
+9. 在写动效代码和渲染视频前制作 [动效分镜](references/motion-board.md)。用真实候选素材和选定模板的静态状态图展示主构图；使用模板、画中画、分屏或设计动效的 beat 还要展示 entry、hero、hold、exit。先运行 `build_motion_board.py` 生成可解码总览并冻结图片哈希；用户明确批准后才运行 `approve_motion_board.py`，把批准绑定到当前计划、样片区间、面板和总览图的哈希。批准前不得渲染视频样片。
+10. 按 [执行器契约](references/execution-backends.md) 实现。主时间线保留完整口播时钟；数字人片段和复杂动效都是可替换的 scene insert/plate，不重建或漂移原声。
+11. 导演台必须在计划中选择 4–8 秒代表性样片区间，说明它覆盖的高风险项（时序、模板、转场、字幕、声音、安全区或素材质量），不能固定取开头。分镜批准后先渲该样片，再渲低成本全片预览；通过后才做最终分辨率成片。每一阶段都运行验证器并按 [Run 状态契约](references/run-state.md) 写入顺序检查点，连接中断后只从最后一个哈希有效的检查点恢复。
+12. 最终导出至少包含成片、干净底片、字幕文件、导演计划、数字人请求清单、动效分镜、素材来源表、代码驱动场景源工程和 QA 报告。Video Shotcraft/HyperFrames/Remotion 的卡片、文字与视觉素材必须在分镜批准后写入源工程并完成渲染；进入剪映后不能把烘焙 plate 还原成原生图层。需要修改模板内部素材时，由自然语言驱动 Agent 修改源工程并局部重渲染。用户需要剪映时运行 `scripts/export_jianying.py`，将 clean plate、原生字幕和音频轨写入用户确认的草稿目录；剪映负责片段重排、字幕、声音和普通后期微调，不负责代码模板内部替换。
 
 ## 时序硬约束
 

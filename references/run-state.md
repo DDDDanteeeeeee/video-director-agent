@@ -5,10 +5,12 @@
 阶段顺序固定为：
 
 ```text
-initialized → timing-ready → plan-ready → board-ready → board-approved
+initialized → timing-ready → avatar-plan-ready → media-ready → plan-ready → board-ready → board-approved
 → sample-rendered → preview-rendered → final-rendered → delivery-validated
 → jianying-exported（仅请求剪映时）
 ```
+
+选择性数字人路径在 `initialized` 时已经具备完整口播主音频；词级对齐后进入 `timing-ready`，用户批准带精确时间码的 `avatar-requests.json` 后进入 `avatar-plan-ready`，回传片段通过 `attach_media.py` 后进入 `media-ready`。兼容的整段口播视频路径允许 `timing-ready → plan-ready`，跳过两个数字人专用阶段。
 
 每个阶段完成且相应验证通过后，记录至少一个真实产物：
 

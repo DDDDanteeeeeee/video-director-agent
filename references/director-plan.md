@@ -2,11 +2,14 @@
 
 `plan/director-plan.json` 是导演层与所有执行器之间的唯一机器可读合同。JSON Schema 见 [director-plan.schema.json](director-plan.schema.json)；先完成并通过 `scripts/validate_plan.py`，再制作画面。
 
+选择性数字人路径在初始化时就写入完整口播 `master_clock`。完成词级对齐后先生成带精确时间码的 `plan/avatar-requests.json`；用户批准并回传片段后，再把数字人资产写入正式 timed plan。数字人清单契约见 [选择性数字人片段契约](avatar-requests.md)。
+
 ## 顶层字段
 
 - `schema_version`：当前为 `1.0`。
 - `project_id`、`status`。
 - `composition`：`width`、`height`、`fps`、`duration_seconds`、`master_clock`。
+- `workflow`：输入模式与当前阶段；选择性数字人路径引用 `plan/avatar-requests.json`。
 - `timing`：真实时间戳来源和识别提前帧要求。
 - `reference_profile`：无对标片时为 `null`；有时记录机械指标、定性画像与不可复制项。
 - `motion_board`：代表性视频样片之前的真实图片分镜、revision、图片哈希和哈希绑定的用户审批；详细契约见 [动效分镜](motion-board.md)。

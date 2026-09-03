@@ -1,8 +1,7 @@
 interface:
   display_name: "Video Director Agent"
-  short_description: "脚本与口播驱动的专业视频导演、剪辑、包装和可编辑工程交付"
+  short_description: "脚本与完整口播先行、按需数字人的视频导演和交付"
   brand_color: "#061327"
-  default_prompt: "Use $video-director-agent to turn my script, talking-head video, and optional reference videos into a professionally directed edit."
+  default_prompt: "Use $video-director-agent to align my script to complete master narration, request only the avatar clips that truly need a person on screen, then produce the edit after I return those approved clips."
 policy:
   allow_implicit_invocation: true
-

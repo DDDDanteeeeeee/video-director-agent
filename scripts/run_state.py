@@ -11,6 +11,8 @@ from common import safe_json_write, sha256_file
 STAGES = (
     "initialized",
     "timing-ready",
+    "avatar-plan-ready",
+    "media-ready",
     "plan-ready",
     "board-ready",
     "board-approved",
@@ -20,6 +22,13 @@ STAGES = (
     "delivery-validated",
     "jianying-exported",
 )
+
+ALLOWED_TRANSITIONS = {
+    "initialized": {"timing-ready"},
+    "timing-ready": {"avatar-plan-ready", "plan-ready"},
+    "avatar-plan-ready": {"media-ready"},
+    "media-ready": {"plan-ready"},
+}
 
 
 def resolve_artifact(run: Path, value: str) -> Path:
@@ -52,7 +61,8 @@ def main() -> int:
     if current not in STAGES:
         raise RuntimeError(f"Unknown current stage: {current!r}")
     current_index, target_index = STAGES.index(current), STAGES.index(args.stage)
-    if target_index != current_index + 1:
+    allowed = ALLOWED_TRANSITIONS.get(current, {STAGES[current_index + 1]} if current_index + 1 < len(STAGES) else set())
+    if args.stage not in allowed:
         raise RuntimeError(f"Checkpoint transition must be sequential: {current} -> {args.stage}")
     artifacts = {}
     for value in args.artifact:
