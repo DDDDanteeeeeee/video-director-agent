@@ -2,7 +2,7 @@
 name: video-director-agent
 description: Plan and produce polished script-led videos using either a full talking-head recording or a director-selected set of avatar clips plus complete master narration audio. Use for selective A-roll requests, A-roll/B-roll/PiP decisions, captions, motion packaging, sound effects, template selection, rendered QA, and editable Jianying delivery; it plans avatar generation but does not call an avatar generator or write the script from scratch.
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
   short-description: "脚本与完整口播先行、按需数字人的视频导演和交付"
 ---
 
@@ -11,6 +11,18 @@ metadata:
 把脚本文案、完整声音主时钟与按需人物素材变成内容驱动的专业成片。导演决策先于数字人生成和工具选择；Video Shotcraft、HyperFrames、Remotion、FFmpeg 和剪映导出只是执行器。
 
 ## 输入路由
+
+### 内容驱动的库存 B-roll 能力（2026-09-15）
+
+全片规划时读取 [库存 B-roll 获取与统一编排](references/stock-broll.md)。在已有生成视频与知识卡片路径之外，新增由 Agent 检索、筛选、获取授权库存素材的链路。按内容选择来源，再统一安排主画面、动效、画中画及后期；不安装 MoneyPrinterTurbo 整包，不自动连接账号或调用付费生成。前置交付扩展为三类素材清单及一条无歧义的最终显示时间线；其他既有制作和审核门禁保持不变。
+
+### 当前固定角色外部生成路径（默认，2026-09-14）
+
+素材准备必须前置：完整音频与逐字稿到位后，同时交付生成视频清单和知识卡片/其他视觉素材需求清单，明确内容分类、口播位置、精确文字/信息、制作提示词或说明、格式、后期用法、责任及优先级。用户按双清单手动制作后统一回传；已有素材复用与 Agent 本地动效包装另列，避免重复生成。详见现行 SOP 第4节。
+
+最新补充为 [SOP rev4.1](references/director-sop-current.md)：最终接收完整音频、逐字稿、用户生成视频、用户知识卡片/其他视觉内容四类输入。资料允许部分覆盖；Agent 负责语义映射、可用性验收、逐段覆盖检查、在授权内补足内容及统一动效剪辑。已提供的合格生成素材直接接入，不重新要求外部生成；知识卡片按内容进行重点定位、分层解释或忠实重建，不能用低质填充或虚构证据补缺。
+
+先读取 [导演台 SOP rev4](references/director-sop-current.md) 与 [逐镜生成包模板](references/generation-shot-template.md)。用户提供完整音频，导演先完成真实时间轴、对标分析和全片视觉规划，再提交固定角色/旁白动作/生成 B-roll 清单与明确包含画面和人物台词的提示词。用户手动外部生成、回传，经逐镜验收后统一剪辑。本文下方“选择性数字人”与旧标准工作流保留为旧脚本兼容说明；有顺序或职责冲突时，新路径以 rev4 为准。新流程的人工清单不冒充旧 JSON 契约或旧状态机，未完成全流程实片验证前不得宣称新路径已 proven。
 
 启动选择性数字人导演规划必须输入：
 
